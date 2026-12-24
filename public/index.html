@@ -63,7 +63,8 @@ const RL={Infantry:[80,40],Marksman:[60,80],Sniper:[20,100],Medic:[40,40],Mortar
 const CSUB=["PHY","CHE","BIO","ECO"],SE={PHY:"⚛️",CHE:"🧪",BIO:"🧬",ECO:"📈"},bxs=(n,k)=>`<i class="bx ${k}"></i>`.repeat(n),RI={Infantry:"+20 damage if alone on a point",Marksman:"No special. High damage, medium HP",Sniper:"Can shoot an enemy, the HQ or the Spawn from the closest point, but you must answer 2 questions right",Medic:"Heals every ally on the same point by +20 HP each turn",Mortarmen:"Damages every enemy on the point"};
 let mem=null;const load=()=>{try{return JSON.parse(localStorage.getItem("ranked"))}catch(e){return null}};
 let D=load()||mem;if(!D||!D.users){const u=(xp,g,n)=>({pw:"x",role:"student",xp,coins:20,ans:n,cor:Math.round(n*.75),group:g,friends:[],av:"🙁",own:["🙁"],q:{cor:0,games:0},cl:{},sc:{}});D={users:{ayla:u(620,"10A",40),ben:u(180,"10A",25),chen:u(1050,"10B",60)},quests:[],me:null}}
-const save=()=>{mem=D;try{localStorage.setItem("ranked",JSON.stringify(D))}catch(e){}};
+let syncT=null;const push=()=>token&&D.me?api("profile",U(),"PUT").catch(()=>{}):Promise.resolve();
+const save=()=>{mem=D;try{localStorage.setItem("ranked",JSON.stringify(D))}catch(e){}clearTimeout(syncT);syncT=setTimeout(push,800)};
 const U=()=>D.users[D.me],rk=x=>{let i=0;R.forEach((r,j)=>{if(x>=r[2])i=j});return i},$=s=>document.querySelector(s);
 let V="home",otp=null,P={m:null,g:null};
 let AN=1;function render(){const A=$("#app");A.className=AN?"anim":"";AN=0;if(!D.me){A.innerHTML=authH();return}const u=U(),t=u.role=="teacher";
@@ -138,19 +139,24 @@ function sndToggle(){D.snd={on:!sOn(),vol:vol()};save();const b=$("#sm");if(b)b.
 function sndVol(v){D.snd={on:sOn(),vol:v/100};if(MG)MG.gain.value=v/100;save();sfx("click")}
 function note(t){sfx(/saved/i.test(t)?"ok":"err");const e=document.createElement("div");e.className="kf kb";e.textContent=t;$("#tk").appendChild(e);setTimeout(()=>e.remove(),2800)}
 function rstAsk(){modal(`<h3>Reset all demo data?</h3><p class="mut">This deletes every account saved in this browser.</p><button class="btn p" onclick="doRst()">Yes, reset</button> <button class="btn" onclick="modal('')">Cancel</button>`)}
-function doRst(){D=null;mem=null;try{localStorage.removeItem("ranked")}catch(e){}location.reload()}
+function doRst(){D=null;mem=null;try{localStorage.removeItem("ranked");localStorage.removeItem("ranked_token")}catch(e){}location.reload()}
 function authH(){return`<div class="landing"><img class="lg" src="${LOGO}" alt="RankEd logo"><div class="logo">RankEd</div><p class="mut">Motivating students for better school life.</p><div class="rk">${R.map((r,i)=>`<span class="rkb" style="animation-delay:${i*.18}s">${ic(r[1],1)}</span>`).join("")}</div><div class="chips"><span>📚 IGCSE practice</span><span>🏆 Rank up</span><span>⚔️ Team games</span><span>🏫 Escape Mr.Ath</span></div></div>
-<div class="card"><h3>Log in</h3><input id="ln" placeholder="Username" autocomplete="username"><input id="lp" type="password" placeholder="Password"><button class="btn p" onclick="login()">Log in</button></div>
-<div class="card"><h3>Sign up</h3><input id="se" type="email" placeholder="Email"><button class="btn" onclick="sendOtp()">Send OTP</button> <span id="oh" class="mut"></span>
-<input id="so" placeholder="Enter OTP"><input id="sn" placeholder="Choose a username"><input id="sp" type="password" placeholder="Choose a password">
-<select id="sr"><option value="student">I’m a student</option><option value="teacher">I’m a teacher</option></select><button class="btn p" onclick="signup()">Create account</button><p id="er" class="bad"></p>
-<p class="mut">Prototype: no email is sent; the OTP is shown on screen. Try ayla / x to see an existing student.</p></div>`}
+<div class="card"><h3>Log in</h3><input id="ln" placeholder="Username or email" autocomplete="username"><input id="lp" type="password" placeholder="Password" autocomplete="current-password"><button class="btn p" onclick="login()">Log in</button><p id="le" class="bad" role="alert"></p></div>
+<div class="card"><h3>Sign up</h3><input id="se" type="email" placeholder="Email" autocomplete="email"><input id="sn" placeholder="Choose a username" maxlength="20" autocomplete="off"><input id="sp" type="password" placeholder="Choose a password (8+ characters)" autocomplete="new-password">
+<select id="sr" onchange="$('#tc').hidden=this.value!='teacher'"><option value="student">I’m a student</option><option value="teacher">I’m a teacher</option></select><input id="tc" type="password" placeholder="Teacher code" hidden>
+<button class="btn p" id="sb" onclick="sendOtp()">Email me a code</button>
+<div id="vs" hidden><p class="mut">Enter the 6-digit code we emailed you. Check your spam folder too.</p><input id="so" placeholder="6-digit code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button class="btn p" onclick="signup()">Create account</button></div>
+<p id="er" class="bad" role="alert"></p></div>`}
 
-function sendOtp(){if(!$("#se").value.includes("@")){$("#er").textContent="Enter a valid email first.";return}otp=String(1000+Math.floor(Math.random()*9000));sfx("beep");$("#oh").textContent="Demo OTP: "+otp;$("#er").textContent=""}
-function login(){const n=$("#ln").value.trim(),x=D.users[n];if(x&&x.pw==$("#lp").value){D.me=n;AN=1;sfx("ok");save();render()}else note("Username or password is incorrect.")}
-function signup(){const n=$("#sn").value.trim(),e=$("#er");if(!otp||$("#so").value!=otp)return e.textContent="Send an OTP and enter it correctly.";if(n.length<3||!$("#sp").value)return e.textContent="Pick a username (3+ characters) and a password.";if(D.users[n])return e.textContent="That username is taken.";
-D.users[n]={pw:$("#sp").value,role:$("#sr").value,xp:0,coins:20,ans:0,cor:0,group:"",friends:[],av:"🙁",own:["🙁"],q:{cor:0,games:0},cl:{},sc:{}};D.me=n;AN=1;sfx("ok");otp=null;save();render()}
-function logout(){sfx("back");D.me=null;AN=1;save();render()}
+const TK="ranked_token";let token=null;try{token=localStorage.getItem(TK)}catch(e){}
+function setToken(t){token=t;try{t?localStorage.setItem(TK,t):localStorage.removeItem(TK)}catch(e){}}
+async function api(path,body,method){let r,j;try{r=await fetch("/api/"+path,{method:method||(body?"POST":"GET"),headers:{"content-type":"application/json",authorization:"Bearer "+token},body:body&&JSON.stringify(body)});j=await r.json()}catch(e){throw new Error("Could not reach the server. It may be waking up, so try again.")}if(!r.ok){const x=new Error(j.error);x.status=r.status;throw x}return j}
+function useAccount(a){const old=D.users[a.username],p=a.profile||{xp:0,coins:20,ans:0,cor:0,group:"",friends:[],av:"🙁",own:["🙁"],q:{cor:0,games:0},cl:{},sc:{}};delete(old||{}).pw;D.users[a.username]={...p,role:a.role};D.me=a.username}
+function enter(a){setToken(a.token);useAccount(a);AN=1;sfx("ok");save();render()}
+async function sendOtp(){const e=$("#er"),b=$("#sb");e.textContent="";b.disabled=true;b.textContent="Sending…";try{await api("signup/start",{email:$("#se").value,username:$("#sn").value,password:$("#sp").value,role:$("#sr").value,teacherCode:$("#tc").value});$("#vs").hidden=false;$("#so").focus();sfx("beep")}catch(x){e.textContent=x.message}b.disabled=false;b.textContent=$("#vs").hidden?"Email me a code":"Send a new code"}
+async function signup(){const e=$("#er");e.textContent="";try{enter(await api("signup/verify",{email:$("#se").value,code:$("#so").value}))}catch(x){e.textContent=x.message}}
+async function login(){const e=$("#le");e.textContent="";try{enter(await api("login",{id:$("#ln").value,password:$("#lp").value}))}catch(x){e.textContent=x.message}}
+function logout(){sfx("back");clearTimeout(syncT);if(token)push().finally(()=>{api("logout",{}).catch(()=>{});setToken(null)});D.me=null;AN=1;save();render()}
 const rankBox=u=>{const i=rk(u.xp),n=R[i+1];return`<div class="card row" style="align-items:center"><div class="big">${ic(u.av,1)}</div><div><h3>${R[i][0]}</h3><div class="bar"><i style="width:${n?Math.min(100,(u.xp-R[i][2])/(n[2]-R[i][2])*100):100}%"></i></div><div class="mut">${u.xp} XP${n?" · "+(n[2]-u.xp)+" to "+n[0]:" · top rank"} · 🪙 ${u.coins}</div></div></div>`};
 const VW={
 home(){const u=U(),i=rk(u.xp),nx=R[i+1],ac=u.ans?Math.round(u.cor/u.ans*100):0,st=streak(u),pr=nx?Math.min(100,(u.xp-R[i][2])/(nx[2]-R[i][2])*100):100,
@@ -703,4 +709,6 @@ modal(`<div class="sb"><h2 class="${win?"ok":"bad"}" style="text-align:center;ma
 document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("button");if(!b||b.disabled)return;sfx(b.closest("nav")?"nav":(b.classList.contains("pick")||b.classList.contains("av"))?"pick":b.textContent.trim().startsWith("←")?"back":"click")},true);
 {const b=$("#sm");if(b)b.textContent=sOn()?"🔊":"🔇"}
 render();loading("Welcome to RankEd","Motivating students for better school life.",null,1700);
+
+if(!token){if(D.me){D.me=null;render()}}else api("me").then(a=>{useAccount(a);mem=D;try{localStorage.setItem("ranked",JSON.stringify(D))}catch(e){}render()}).catch(x=>{if(x.status==401){setToken(null);D.me=null;render()}else note(x.message)});
 </script></body></html>
