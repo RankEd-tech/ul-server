@@ -125,10 +125,82 @@ app.post("/api/logout", route(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- friends ----------
+const online = new Map(); // username -> number of open tabs
+const social = io.of("/social");
+const ping = (...names) => names.forEach(n => social.to("u:" + n).emit("friends"));
+const clean = v => String(v || "").trim().toLowerCase();
+const authed = fn => route(async (req, res, b) => {
+  const u = await userFor(req);
+  if (!u) return fail(res, "Please log in again.", 401);
+  return fn(u, res, b);
+});
+const friendsOf = async name => (await db.query(
+  `SELECT u.username, u.profile, f.ok, f.a FROM friends f
+   JOIN users u ON u.username = CASE WHEN f.a=$1 THEN f.b ELSE f.a END
+   WHERE f.a=$1 OR f.b=$1 ORDER BY u.username`, [name])).rows;
+
+app.get("/api/friends", authed(async (u, res) => {
+  const rows = await friendsOf(u.username);
+  res.json({
+    friends: rows.filter(r => r.ok).map(r => {
+      const av = String(r.profile?.av || "🙁");
+      return { username: r.username, xp: Number(r.profile?.xp) || 0, online: online.has(r.username),
+        av: av.length <= 8 && !/[<>"'&]/.test(av) ? av : "🙁" };
+    }),
+    incoming: rows.filter(r => !r.ok && r.a !== u.username).map(r => r.username)
+  });
+}));
+app.post("/api/friends", authed(async (u, res, b) => {
+  const name = clean(b.username);
+  if (limited("friend:" + u.username, 30, 3600000)) return fail(res, "Too many requests. Try again later.", 429);
+  const t = (await db.query("SELECT username FROM users WHERE username=$1 AND role='student'", [name])).rows[0];
+  if (u.role !== "student" || !t || name === u.username) return fail(res, "No student with that username.");
+  const back = await db.query("UPDATE friends SET ok=true WHERE a=$1 AND b=$2", [name, u.username]);
+  if (!back.rowCount) await db.query("INSERT INTO friends (a,b) VALUES ($1,$2) ON CONFLICT DO NOTHING", [u.username, name]);
+  ping(u.username, name);
+  res.json({ added: back.rowCount > 0 });
+}));
+app.post("/api/friends/respond", authed(async (u, res, b) => {
+  const name = clean(b.username);
+  if (b.accept) await db.query("UPDATE friends SET ok=true WHERE a=$1 AND b=$2", [name, u.username]);
+  else await db.query("DELETE FROM friends WHERE (a=$1 AND b=$2) OR (a=$2 AND b=$1)", [name, u.username]);
+  ping(u.username, name);
+  res.json({ ok: true });
+}));
+
+social.use(async (socket, next) => {
+  try {
+    const r = await db.query("SELECT username FROM sessions WHERE token=$1 AND expires>now()", [sha(String(socket.handshake.auth.token || ""))]);
+    if (!r.rows[0]) return next(new Error("login"));
+    socket.data.name = r.rows[0].username; next();
+  } catch (e) { next(new Error("server")); }
+});
+social.on("connection", async socket => {
+  const me = socket.data.name;
+  const tell = async () => { try { ping(...(await friendsOf(me)).filter(r => r.ok).map(r => r.username)); } catch (e) { console.error(e.message); } };
+  socket.join("u:" + me); online.set(me, (online.get(me) || 0) + 1);
+  socket.on("disconnect", () => {
+    const n = online.get(me) - 1;
+    n > 0 ? online.set(me, n) : online.delete(me); tell();
+  });
+  socket.on("invite", async (d, reply) => {
+    if (typeof reply !== "function") return;
+    try {
+      const to = clean(d?.to), code = String(d?.code || "");
+      if (!rooms.has(code) || !["ul", "con", "fac"].includes(d.game) || limited("inv:" + me, 30, 60000)) return reply(false);
+      if (!online.has(to) || !(await friendsOf(me)).some(r => r.ok && r.username === to)) return reply(false);
+      social.to("u:" + to).emit("invite", { from: me, code, game: d.game }); reply(true);
+    } catch (e) { console.error(e.message); reply(false); }
+  });
+  tell();
+});
+
 const tables = `
 CREATE TABLE IF NOT EXISTS users (username text PRIMARY KEY, email text UNIQUE NOT NULL, pw text NOT NULL, role text NOT NULL, profile jsonb);
 CREATE TABLE IF NOT EXISTS pending (email text PRIMARY KEY, username text, pw text, role text, code text, expires timestamptz, sent timestamptz, attempts int);
-CREATE TABLE IF NOT EXISTS sessions (token text PRIMARY KEY, username text REFERENCES users ON DELETE CASCADE, expires timestamptz);`;
+CREATE TABLE IF NOT EXISTS sessions (token text PRIMARY KEY, username text REFERENCES users ON DELETE CASCADE, expires timestamptz);
+CREATE TABLE IF NOT EXISTS friends (a text REFERENCES users ON DELETE CASCADE, b text REFERENCES users ON DELETE CASCADE, ok boolean NOT NULL DEFAULT false, PRIMARY KEY (a,b));`;
 // ---------- online play (unchanged) ----------
 const rooms = new Map(); // code -> Map(socket id -> slot)
 io.on("connection", socket => {
