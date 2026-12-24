@@ -118,6 +118,7 @@ app.put("/api/profile", route(async (req, res, b) => {
   if (!u) return fail(res, "Please log in again.", 401);
   const { pw, role, ...profile } = b;
   await db.query("UPDATE users SET profile=$1 WHERE username=$2", [profile, u.username]);
+  if (u.profile?.av !== profile.av) ping(...(await friendsOf(u.username)).filter(r => r.ok).map(r => r.username));
   res.json({ ok: true });
 }));
 app.post("/api/logout", route(async (req, res) => {
