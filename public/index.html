@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undercover Linguists Online</title>
+<style>body{margin:0;background:#05061a;color:#fff;font-family:sans-serif;text-align:center}canvas{width:100%;max-width:900px;touch-action:none}</style>
+<p>Hold the mouse or touch to walk. Open a second window to add a player.</p>
+<canvas id="c" width="630" height="390"></canvas>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io(), c = document.getElementById("c"), g = c.getContext("2d");
+let down = false;
+const send = e => { const b = c.getBoundingClientRect();
+  socket.emit("move", { x: (e.clientX - b.left) * c.width / b.width, y: (e.clientY - b.top) * c.height / b.height }); };
+const stop = () => { down = false; socket.emit("move", null); };
+c.onpointerdown = e => { down = true; c.setPointerCapture(e.pointerId); send(e); };
+c.onpointermove = e => down && send(e);
+c.onpointerup = c.onpointercancel = stop;
+const circle = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+socket.on("state", players => {
+  g.fillStyle = "#a36300"; g.fillRect(0, 0, 350, 390);
+  g.fillStyle = "#43a537"; g.fillRect(350, 0, 280, 390);
+  for (const [x, y] of [[152,103],[267,101],[152,288],[267,288]]) circle(x, y, 31, "#eecb99");
+  circle(515, 195, 52, "#6cc9ff");
+  for (const [id, p] of Object.entries(players)) {
+    if (id === socket.id) circle(p.x, p.y, 13, "#fff");
+    circle(p.x, p.y, 10, p.color);
+  }
+});
+</script>
