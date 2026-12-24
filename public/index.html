@@ -75,7 +75,7 @@ body:has(.gm){overflow:hidden}body:has(.gm) .sm{top:calc(8px + env(safe-area-ins
 .wallet{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-top:12px}.wallet h2{margin:0}.wallet b{color:var(--gold);font-size:1.3rem}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;border-bottom:8px solid #3a4390;border-radius:4px;padding:8px 0 12px}
 .item{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;padding:12px 6px 8px;font:inherit;color:var(--ink);background:var(--card2);border:2px solid #0000;border-radius:14px;cursor:pointer}
-.item>span:first-child{font-size:3rem;line-height:1;height:3rem}.item img{border-radius:10px}.item small{font-size:.75rem}.item em{font-style:normal;font-size:.8rem;color:var(--gold)}.item.own em{color:var(--ok)}
+.item>span:first-child{font-size:3rem;line-height:1;height:3rem}.item img{border-radius:10px}.item em{font-style:normal;font-size:.8rem;color:var(--gold)}.item.own em{color:var(--ok)}
 .item[aria-pressed=true]{border-color:var(--gold);background:#2d3686}.item:focus-visible{outline:3px solid var(--gold)}
 @media (max-width:520px){.sstage{grid-template-columns:1fr;text-align:center}}@media (prefers-reduced-motion:reduce){.splinth.new>*{animation:none}}
 </style></head><body><div id="bgl" aria-hidden="true"></div><div class="wrap" id="app"></div><div id="m"></div><div id="ld"></div><button id="sm" class="sm" onclick="sndToggle()" aria-label="Sound on or off">🔊</button><div id="tk" aria-live="polite"></div><div id="ru"></div><svg id="fx" aria-hidden="true" width="100%" height="100%" style="position:fixed;inset:0;pointer-events:none;z-index:15"></svg>
@@ -104,7 +104,8 @@ let D=load()||mem;if(!D||!D.users){const u=(xp,g,n)=>({pw:"x",role:"student",xp,
 let syncT=null;const push=()=>token&&D.me?api("profile",U(),"PUT").catch(()=>{}):Promise.resolve();
 const save=()=>{mem=D;try{localStorage.setItem("ranked",JSON.stringify(D))}catch(e){}clearTimeout(syncT);syncT=setTimeout(push,800)};
 const U=()=>D.users[D.me],rk=x=>{let i=0;R.forEach((r,j)=>{if(x>=r[2])i=j});return i},$=s=>document.querySelector(s);
-const SHOP_PRICE=30,SHOP=[["Gear",[["🧢","Cap"],["🎓","Grad cap"],["🕶️","Shades"]]],["Creatures and power-ups",[["🦊","Fox"],["🐲","Dragon"],["🚀","Rocket"],["⭐","Star"],["🔥","Flame"]]],["Meme faces",[["m1","Unbothered"],["m2","Confused pup"],["m3","Aye brah"],["m4","Scrunch face"],["m5","Hoodie mood"]]]];
+const SHOP=[["Gear",30,["🧢","🎓","🕶️"]],["Creatures and power-ups",50,["🦊","🐲","🚀","⭐","🔥"]],["Meme faces",100,["m1","m2","m3","m4","m5"]]];
+const priceOf=a=>SHOP.find(g=>g[2].includes(a))[1];
 let SP=null,SNEW=0;
 let V="home",otp=null,P={m:null,g:null};
 let AN=1;function render(){const A=$("#app");A.className=AN?"anim":"";AN=0;if(!D.me){A.innerHTML=authH();return}const u=U(),t=u.role=="teacher";
@@ -212,12 +213,12 @@ Thome(){const s=Object.entries(D.users).filter(x=>x[1].role=="student"),tot=s.re
 return`<div class="hero"><div class="hv">🍎</div><div class="hi"><div style="color:#e6e9ff">Welcome back</div><h2>${D.me} <span class="tag">Teacher</span></h2><div style="color:#e6e9ff">Track your students’ ranks and send them quests.</div></div></div>
 <div class="tiles"><div class="tile"><b>👩‍🎓 ${s.length}</b><span>students</span></div><div class="tile"><b>🎯 ${tot?Math.round(cr/tot*100):0}%</b><span>avg accuracy</span></div><div class="tile"><b>${top?ic(top[1].av,1.3):""} ${top?top[0]:"–"}</b><span>top student</span></div><div class="tile"><b>📬 ${D.quests.length}</b><span>quests given</span></div></div>
 <div class="card"><h3>Your students’ ranks and performance</h3><div style="overflow-x:auto"><table><tr><th>Student</th><th>Group</th><th>Rank</th><th>XP</th><th>Accuracy</th></tr>${s.map(([n,x])=>`<tr><td>${ic(x.av,1.3)} ${n}</td><td>${x.group||"–"}</td><td>${R[rk(x.xp)][0]}</td><td>${x.xp}</td><td>${x.ans?Math.round(x.cor/x.ans*100)+"%":"–"}</td></tr>`).join("")}</table></div></div>`},
-shop(){const u=U(),all=SHOP.flatMap(g=>g[1]);if(!SP)SP=(all.find(x=>!u.own.includes(x[0]))||all[0])[0];
-const it=all.find(x=>x[0]==SP),own=u.own.includes(SP),need=SHOP_PRICE-u.coins,left=all.filter(x=>!u.own.includes(x[0])).length,fresh=SNEW;SNEW=0;
-const act=u.av==SP?`<button class="btn" disabled>Wearing now</button>`:own?`<button class="btn p" onclick="wear('${SP}')">Wear it</button>`:need>0?`<div class="bar" style="margin-top:8px"><i style="width:${u.coins/SHOP_PRICE*100}%"></i></div><div>${need} more 🪙 to unlock</div><button class="btn p" onclick="AN=1;V='play';render()">Play to earn coins</button>`:`<button class="btn gold" onclick="buy('${SP}')">Buy for ${SHOP_PRICE} 🪙</button>`;
+shop(){const u=U(),all=SHOP.flatMap(g=>g[2]);if(!SP)SP=(all.find(x=>!u.own.includes(x))||all[0]);
+const price=priceOf(SP),own=u.own.includes(SP),need=price-u.coins,left=all.filter(x=>!u.own.includes(x)).length,fresh=SNEW;SNEW=0;
+const act=u.av==SP?`<button class="btn" disabled>Wearing now</button>`:own?`<button class="btn p" onclick="wear('${SP}')">Wear it</button>`:need>0?`<div class="bar" style="margin-top:8px"><i style="width:${u.coins/price*100}%"></i></div><div>${need} more 🪙 to unlock</div><button class="btn p" onclick="AN=1;V='play';render()">Play to earn coins</button>`:`<button class="btn gold" onclick="buy('${SP}')">Buy for ${price} 🪙</button>`;
 return`<div class="wallet"><h2>Avatar shop</h2><span><b>🪙 ${u.coins}</b> coins</span></div>
-<div class="sstage"><div class="splinth ${fresh?"new":""}"><span>${ic(SP,1)}</span></div><div><h2>${it[1]}</h2><div>${own?"In your collection":`Costs ${SHOP_PRICE} coins. You’ll wear it as soon as you buy it.`}</div>${act}</div></div>
-<div class="card"><p class="mut" style="margin:0">Tap an avatar to preview it. ${left?`You’ve collected ${all.length-left} of ${all.length}.`:"You’ve collected them all! 🎉"}</p>${SHOP.map(([title,list])=>`<h3>${title}</h3><div class="shelf">${list.map(([k,n])=>{const o=u.own.includes(k);return`<button class="item ${o?"own":""}" data-k="${k}" aria-pressed="${k==SP}" onclick="peek('${k}')"><span>${ic(k,1)}</span><small>${n}</small><em>${u.av==k?"✓ Wearing":o?"✓ Owned":"🪙 "+SHOP_PRICE}</em></button>`}).join("")}</div>`).join("")}</div>`},
+<div class="sstage"><div class="splinth ${fresh?"new":""}"><span>${ic(SP,1)}</span></div><div><h2>${own?"In your collection":price+" 🪙"}</h2><div>${own?"":"You’ll wear it as soon as you buy it."}</div>${act}</div></div>
+<div class="card"><p class="mut" style="margin:0">Tap an avatar to preview it. ${left?`You’ve collected ${all.length-left} of ${all.length}.`:"You’ve collected them all! 🎉"}</p>${SHOP.map(([title,price,list])=>`<h3>${title}</h3><div class="shelf">${list.map((k,i)=>{const o=u.own.includes(k);return`<button class="item ${o?"own":""}" data-k="${k}" aria-label="${title} avatar ${i+1}, ${u.av==k?"wearing":o?"owned":price+" coins"}" aria-pressed="${k==SP}" onclick="peek('${k}')"><span>${ic(k,1)}</span><em>${u.av==k?"✓ Wearing":o?"✓ Owned":"🪙 "+price}</em></button>`}).join("")}</div>`).join("")}</div>`},
 avatar(){const u=U(),i=rk(u.xp),ex=u.own.filter(a=>!R.some(r=>r[1]==a));
 return rankBox(u)+`<div class="card"><h3>Rank avatars</h3><p class="mut">Rank up to unlock the next one.</p>${R.map((r,j)=>j<=i?`<button class="av ${u.av==r[1]?"on":""}" title="${r[0]}" aria-label="${r[0]} avatar" onclick="U().av='${r[1]}';save();render()">${ic(r[1],1)}</button>`:`<span class="av" style="opacity:.3;filter:grayscale(1);display:inline-block;cursor:default" title="${r[0]} (locked)">${ic(r[1],1)}</span>`).join(" ")}</div>
 <div class="card"><h3>Extra avatars</h3>${ex.length?ex.map(a=>`<button class="av ${u.av==a?"on":""}" onclick="U().av='${a}';save();render()">${ic(a,1)}</button>`).join(" "):'<p class="mut">Buy some in the Shop tab.</p>'}</div>`},
@@ -255,7 +256,7 @@ set(){const u=U();return`<div class="card"><h3>Settings</h3><p>🔊 Sound effect
 VW.Tnews=VW.news;VW.Tset=VW.set;
 function peek(a){SP=a;sfx("pick");render();$(`.item[data-k="${a}"]`)?.focus({preventScroll:true})}
 function wear(a){U().av=a;sfx("pick");save();render()}
-function buy(a){const u=U();if(u.own.includes(a))return;if(u.coins<SHOP_PRICE)return note("You need "+SHOP_PRICE+" coins. Play more rounds to earn them.");u.coins-=SHOP_PRICE;sfx("coin");u.own.push(a);u.av=a;SNEW=1;save();render()}
+function buy(a){const u=U();if(u.own.includes(a))return;const price=priceOf(a);if(u.coins<price)return note("You need "+price+" coins. Play more rounds to earn them.");u.coins-=price;sfx("coin");u.own.push(a);u.av=a;SNEW=1;save();render()}
 let SOC=null,FL={friends:[],incoming:[]};
 const okName=n=>/^[a-z0-9_]{3,20}$/.test(n),MODE={ul:"Undercover Linguists",con:"Conquest",fac:"Facility escape"};
 function withIo(go){if(window.io)return go();const t=document.createElement("script");t.src="/socket.io/socket.io.js";t.onload=go;t.onerror=()=>note("Online play only works from your Render link.");document.head.appendChild(t)}
