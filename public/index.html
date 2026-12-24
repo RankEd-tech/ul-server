@@ -213,7 +213,7 @@ function modal(h){if(h)sfx("pop");$("#m").innerHTML=h?`<div class="ov"><div clas
 function ask(sub,cb,label){const u=U(),q=QB[sub][Math.floor(Math.random()*QB[sub].length)];
 modal(`<div class="mut">${SUB[sub]} · ${label}</div><h3>${q.q}</h3>${q.o.map((o,i)=>`<button class="btn opt" data-i="${i}">${o}</button>`).join("")}`);
 document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i,ok=i==q.a;sfx(ok?"right":"wrong");document.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(+x.dataset.i==q.a)x.classList.add("r")});if(!ok)b.classList.add("w");
-u.ans++;if(ok){u.cor++;u.q.cor++;u.sc[sub]=(u.sc[sub]||0)+1}save();setTimeout(()=>{modal("");cb(ok)},800)})}
+u.ans++;if(ok){u.cor++;u.q.cor++;u.sc[sub]=(u.sc[sub]||0)+1}save();setTimeout(()=>{if(b.isConnected)modal("");cb(ok)},800)})}
 function round(){const mode=P.m,sub=$("#sb").value;let n=0,c=0;(function nx(){if(n==3)return fin(mode,c);ask(sub,ok=>{n++;if(ok)c++;nx()},`Question ${n+1} of 3`)})()}
 function fin(mode,c,forceWin){const u=U(),i=rk(u.xp),win=forceWin!==undefined?forceWin:c>=2;let d;
 if(mode=="paper")d=win?4+c*2:0;else d=win?(i>=4?35:20)+c*5:-(i>=4?25:5);
@@ -503,7 +503,7 @@ function uOnline(join){if(!P.s3||P.fc==null)return alert("Choose your subject an
 const want=join?(prompt("Type your friend’s room code")||"").trim():"";if(join&&!want)return;
 const go=()=>{uLeave();Z=null;const s=io();s.emit("join",want,r=>{if(r.error){s.disconnect();return alert(r.error)}
 NET={s,code:r.code,slot:r.slot,pals:{}};s.on("msg",uMsg);
-s.on("gone",n=>{if(!NET)return;if(n==0){uLeave();Z=null;modal("");render();alert("The host left the room.")}else{delete NET.pals[n];const p=Z&&Z.all.find(q=>q.h==n);if(p){p.h=null;p.go=null;uTarget(p)}uLobby()}});
+s.on("gone",n=>{if(!NET)return;if(Z&&Z.over){if(n==0)uLeave();return}if(n==0){uLeave();Z=null;modal("");render();alert("The host left the room.")}else{delete NET.pals[n];const p=Z&&Z.all.find(q=>q.h==n);if(p){p.h=null;p.go=null;uTarget(p)}uLobby()}});
 if(r.slot)uSend({t:"hi",fc:P.fc});uLobby()})};
 if(window.io)return go();const t=document.createElement("script");t.src="/socket.io/socket.io.js";t.onload=go;t.onerror=()=>alert("Online play only works from your Render link.");document.head.appendChild(t)}
 function uLobby(){if(!NET||Z)return;modal(`<h2>Room ${NET.code}</h2><p>${NET.slot?"Waiting for the host to start…":`Friends joined: ${Object.keys(NET.pals).length}. Bots fill the other places.`}</p>${NET.slot?"":`<button class="btn p" onclick="uHost()">Start match</button> `}<button class="btn" onclick="uLeave();modal('')">Leave</button>`)}
@@ -517,7 +517,7 @@ if(d.t=="in"){p.to=d.to;if(Number.isFinite(d.an))p.an=d.an}if(d.t=="hit")uAttack
 if(d.t=="ans"&&p.asked){if(d.ok){p.ok=(p.ok||0)+1;const j=p.cl.indexOf(0);if(j>=0&&p.t==p.asked)p.cl[j]=1}else p.bad=(p.bad||0)+1;p.asked=null}return}
 if(d.from!==0||(d.to!=null&&d.t!="s"&&d.to!==NET.slot))return;
 if(d.t=="start")uGuest(d);if(!Z)return;
-if(d.t=="s"){d.a.forEach((v,i)=>{const p=Z.all[i];[p.x,p.y,p.an,p.dead]=v;p.t=Z.all[v[4]]||null;p.cl=v[5];p.wp=v[6]||null});Z.clues=d.c;if(d.sh&&!Z.shot)Z.shot=d.sh}
+if(d.t=="s"){d.a.forEach((v,i)=>{const p=Z.all[i];[p.tx,p.ty,p.an,p.dead]=v;if(Math.hypot(p.tx-p.x,p.ty-p.y)>60){p.x=p.tx;p.y=p.ty}p.t=Z.all[v[4]]||null;p.cl=v[5];p.wp=v[6]||null});Z.clues=d.c;if(d.sh&&!Z.shot)Z.shot=d.sh}
 if(d.t=="ask")ask(P.s3,ok=>uSend({t:"ans",ok}),"Decode the clue");
 if(d.t=="toast")uToast(...d.a);
 if(d.t=="end"){d.st.forEach((v,i)=>Object.assign(Z.all[i],v));uEnd(d.st.map((v,i)=>Z.all[i]).some(p=>!p.n&&!p.dead&&p.fac==Z.me.fac))}}
@@ -530,6 +530,7 @@ c.onpointermove=e=>{g.aim=pt(e);if(g.ptr)g.ptr=g.aim};c.onpointerup=c.onpointerc
 let last=0;const loop=ts=>{if(Z!==g||!c.isConnected||g.over)return;const dt=Math.min(.05,(ts-(g.lt||ts))/1000),m=g.me;g.lt=ts;
 if(g.aim&&g.cam&&!m.dead){const w=world(g.aim);m.an=Math.atan2(w.y-m.y,w.x-m.x)}
 if(ts-last>60){last=ts;uSend({t:"in",to:g.ptr&&g.cam?world(g.ptr):null,an:m.an})}
+for(const p of g.all)if(p.tx!=null){const k=Math.min(1,dt*18);p.x+=(p.tx-p.x)*k;p.y+=(p.ty-p.y)*k}
 uAmbient(g,m,dt);if(g.shot&&(g.shot.t-=dt)<0)g.shot=null;uPaint(c);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
 
 const uR=(a,b)=>a+Math.random()*(b-a),uD=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),uFl=p=>p.x>660?2:1,
