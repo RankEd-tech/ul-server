@@ -318,25 +318,25 @@ function near(g,x,y){let[i,j]=cl(x,y);i=Math.max(0,Math.min(93,i));j=Math.max(0,
 function flood(g,x,y){const[i,j]=near(g,x,y),d=new Int16Array(6580).fill(-1),q=[j*94+i];d[q[0]]=0;for(let h=0;h<q.length;h++){const c=q[h],ci=c%94,cj=(c/94)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const u=ci+a,v=cj+b;if(u<0||v<0||u>=94||v>=70)continue;const n=v*94+u;if(g[n]&&d[n]<0){d[n]=d[c]+1;q.push(n)}}}return d}
 function stepTo(d,x,y){const[i,j]=cl(x,y);let best=null,bd=1e9;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const u=i+a,v=j+b;if(u<0||v<0||u>=94||v>=70)continue;const n=v*94+u;if(d[n]>=0&&d[n]<bd){bd=d[n];best=[46+u*12,181+v*12]}}return best}
 const okp=(x,y)=>ok4(x,y,8,ALL),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),toast=t=>{if(F){F.toast=t;F.tt=3.5}};
-function facility0(){if(!GP)buildNav();const r=P.r2,rest=["Athlete","Athlete","Officer","Techie","Medic","Chubby"];rest.splice(rest.indexOf(r),1);rest.sort(()=>Math.random()-.5);
+function facility0(pals){if(!GP)buildNav();const r=P.r2,pool=["Athlete","Athlete","Officer","Techie","Medic","Chubby"],take=x=>pool.splice(pool.indexOf(x),1);take(r);const picks=(Array.isArray(pals)?pals:[]).map(q=>{const x=pool.includes(q)?q:pool[0];take(x);return x}),rest=picks.concat(pool.sort(()=>Math.random()-.5));
 const mk=(role,me,i)=>({me,role,x:SPW[0]+(i-2)*14,y:SPW[1],l:FR[role].l,sp:FR[role].s,hid:false,ht:0,rs:0,esc:false,out:false,cl:[],code:false,ok:0,bad:0,d:0,help:0,cd:0,food:2,t:0,dist:null,g:null});
 F={sub:P.s2,m:P.m,u:[mk(r,true,0)].concat(rest.slice(0,4).map((x,i)=>mk(x,false,i+1))),M:{x:917,y:550,st:0,t:0,d:null,tg:null},cl:CL.map(c=>({x:c[0],y:c[1],t:false})),meter:0,key:false,kc:String(1000+Math.floor(Math.random()*9000)),time:300,pz:false,over:false,ptr:{on:false,x:0,y:0},toast:"",tt:0,hs:"",bs:"",cam:{x:277,y:850},fx:[],clk:0};
 $("#app").className="";$("#app").innerHTML=`<div class="gm"><div class="gt"><b>🏫 Mr.Ath’s Facility</b><span class="mut gts">${SUB[F.sub]} · ${F.m=="rank"?"Rank":"Paper"}</span><span style="flex:1"></span><button class="btn sb2" onclick="F.over=true;ambStop();V='play';render()">Quit</button></div><div id="fh"></div><div class="gw"><canvas id="fc" width="1120" height="840" style="touch-action:none"></canvas></div><div id="fb" class="gb2"></div></div>`;
 const c=$("#fc"),pt=e=>{const b=c.getBoundingClientRect(),k=Math.min(b.width/1120,b.height/840),ox=(b.width-1120*k)/2,oy=(b.height-840*k)/2;F.ptr.fx=(e.clientX-b.left-ox)/(1120*k);F.ptr.fy=(e.clientY-b.top-oy)/(840*k)};
 c.onpointerdown=e=>{F.ptr.on=true;pt(e);c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(F.ptr.on)pt(e)};c.onpointerup=c.onpointercancel=()=>{F.ptr.on=false};c.oncontextmenu=e=>e.preventDefault();
 toast("Hold the mouse button or touch the screen to move. Find the glowing ? clues.");ambStart();requestAnimationFrame(loop)}
-function loop(ts){if(!F||F.over||!$("#fc")){ambStop();return}const dt=Math.min(.05,(ts-(F.lt||ts))/1000);F.lt=ts;fxStep(dt);if(!F.pz)tick(dt);paint();hud();requestAnimationFrame(loop)}
+function loop(ts){if(!F||F.over||!$("#fc")){ambStop();if(F&&F.net&&!F.done)uLeave();return}const dt=Math.min(.05,(ts-(F.lt||ts))/1000);F.lt=ts;fxStep(dt);if(F.guest)gTick(dt);else if(!F.pz||F.net)tick(dt);paint();hud();requestAnimationFrame(loop)}
 const act=u=>!u.out&&!u.esc&&!u.rs;
 function walk(u,tx,ty,dt){const d=Math.hypot(tx-u.x,ty-u.y);if(d<4)return;const s=Math.min(d,u.sp*48*dt),nx=u.x+(tx-u.x)/d*s,ny=u.y+(ty-u.y)/d*s;if(okp(nx,ny)){u.x=nx;u.y=ny}else if(okp(nx,u.y))u.x=nx;else if(okp(u.x,ny))u.y=ny}
 function tick(dt){const f=F,M=f.M,me=f.u[0];f.time-=dt;f.tt-=dt;{const sc=Math.ceil(f.time);if(f.time<=10&&f.time>0&&sc!=f.ls){f.ls=sc;sfx("tickwarn")}}if(f.tt<=0)f.toast="";
 f.cc=me.role=="Techie"&&act(me)&&inZ(me,"cam");if(!f.cc)f.cv=null;
 f.u.forEach(u=>{if(u.cd>0)u.cd-=dt;if(u.rs>0){u.rs-=dt;if(u.rs<=0){u.rs=0;u.x=SPW[0];u.y=SPW[1];if(u.me)sfx("respawn");ring(u.x,u.y,"#3ddc84",6,50,.6);burst(u.x,u.y,"#9bffc9",12,60)}}});
 if(act(me)&&!me.hid&&f.cv==null&&f.ptr.on){f.ptr.x=f.cam.x+(f.ptr.fx-.5)*CVW;f.ptr.y=f.cam.y+(f.ptr.fy-.5)*CVH;walk(me,f.ptr.x,f.ptr.y,dt)}
-f.u.slice(1).forEach(b=>bot(b,dt));mr(dt);
+f.u.slice(1).forEach(b=>b.h!=null?fHuman(b,dt):bot(b,dt));mr(dt);
 if(act(me)&&!me.hid){const c=f.cl.find(c=>!c.t&&Math.hypot(c.x-me.x,c.y-me.y)<18);if(c)return touch(me,c)}
 if(M.st<=0)f.u.forEach(u=>{if(act(u)&&!u.hid&&Math.hypot(M.x-u.x,M.y-u.y)<20)caught(u)});
 M.st-=dt;if(f.time<=0||f.u.every(u=>u.out||u.esc))over()}
-function touch(u,c){F.pz=true;c.t=true;sfx("clue");ask(F.sub,ok=>{ok?u.ok++:u.bad++;u.cl.push({ok});burst(c.x,c.y,ok?"#3ddc84":"#ff9a1f",14,70);ptxt(c.x,c.y-14,ok?"✔":"✘",ok?"#3ddc84":"#ff7a1f",22);F.pz=false;toast(ok?"✅ Clue solved. Take it to the R&D room.":"❌ Wrong, but carry the clue to the R&D room anyway.")},"Clue")}
+function touch(u,c){F.pz=true;F.ptr.on=false;c.t=true;sfx("clue");ask(F.sub,ok=>{ok?u.ok++:u.bad++;u.cl.push({ok});burst(c.x,c.y,ok?"#3ddc84":"#ff9a1f",14,70);ptxt(c.x,c.y-14,ok?"✔":"✘",ok?"#3ddc84":"#ff7a1f",22);F.pz=false;toast(ok?"✅ Clue solved. Take it to the R&D room.":"❌ Wrong, but carry the clue to the R&D room anyway.")},"Clue")}
 function submit(u){const f=F,m0=f.meter;u.cl.forEach(c=>f.meter=Math.min(100,f.meter+(c.ok?20:5)));u.cl=[];if(f.meter>m0){ptxt(GEN[0],GEN[1]-26,"+"+(f.meter-m0)+"%","#ffd24a",22);burst(GEN[0],GEN[1],"#ffd24a",16,80)}if(!f.key&&(f.meter>=100||(!f.cl.some(c=>!c.t)&&!f.u.some(x=>x.cl.length)))){f.key=true;sfx("keygen");ring(GEN[0],GEN[1],"#ffd24a",10,120,1);ring(GEN[0],GEN[1],"#fff",10,80,.8);burst(GEN[0],GEN[1],"#ffd24a",30,120,1);toast("🔑 The key was generated! Take the code in the R&D room.")}}
 function caught(u){const f=F;sfx("caught",{v:u.me?1:.5});u.d++;u.l--;u.cl=[];u.hid=false;f.M.st=2;burst(u.x,u.y,"#ff3b3b",20,110,.8);ring(u.x,u.y,"#ff3b3b",8,60,.5);ptxt(u.x,u.y-18,"💥","#fff",26);if(u.l<=0){u.out=true;if(u.me)escFx(true)}else{u.rs=10;u.x=SPW[0];u.y=SPW[1]}toast(`${u.me?"You were":"A "+u.role+" was"} caught by Mr.Ath!${u.out?" Eliminated.":""}`)}
 function goal(b){const f=F;if(b.cl.length||(f.key&&!b.code))return[GEN[0],GEN[1],"g"];if(b.code){const e=EXS.sort((p,q)=>dist(p,[b.x,b.y])-dist(q,[b.x,b.y]))[0];return[e[0],e[1],"e"]}
@@ -362,11 +362,11 @@ $("#ru").innerHTML=`<div class="ruw" style="--gc:${c}" role="dialog" aria-label=
 function fMachine(){sfx("machine");const me=F.u[0],n=me.cl.length;submit(me);toast(`Machine accepted ${n} clue(s). Clue meter ${F.meter}%.`)}
 function fCode(){sfx("key");F.u[0].code=true;toast("🔑 Key code "+F.kc+". Now run to an exit!")}
 function fExit(){sfx("beep");F.pz=true;modal(`<h3>Enter the key code</h3><input id="kc" inputmode="numeric" maxlength="4" placeholder="4-digit code"><p id="ke" class="bad"></p><button class="btn p" onclick="fTry()">Escape</button> <button class="btn" onclick="modal('');F.pz=false">Cancel</button>`)}
-function fTry(){if($("#kc").value==F.kc){F.u[0].esc=true;fxEsc(F.u[0]);modal("");F.pz=false;escFx(false)}else{sfx("err");$("#ke").textContent="Wrong code."}}
+function fTry(){if($("#kc").value==F.kc){if(F.guest)uSend({t:"act",n:"esc"});F.u[0].esc=true;fxEsc(F.u[0]);modal("");F.pz=false;escFx(false)}else{sfx("err");$("#ke").textContent="Wrong code."}}
 function fHide(){sfx("locker");const me=F.u[0];if(me.hid){me.hid=false;return}const p=LK.find(p=>Math.hypot(p[0]-me.x,p[1]-me.y)<30);if(p){me.x=p[0];me.y=p[1];me.hid=true;burst(p[0],p[1],"#bbb",8,40,.4)}}
 function fTaser(){const me=F.u[0];if(me.cd>0||Math.hypot(F.M.x-me.x,F.M.y-me.y)>100)return;F.M.st=STUN;me.cd=30;me.help++;fxTaser(me);toast("⚡ Mr.Ath is stunned!")}
 function fEat(){const me=F.u[0];if(me.food>0){me.food--;me.l++;fxEat(me);toast("🍔 +1 life")}}
-function fFeed(){const me=F.u[0],t=F.u.find(u=>!u.me&&act(u)&&Math.hypot(u.x-me.x,u.y-me.y)<70);if(!t)return toast("Get closer to a teammate to feed them.");if(me.food>0){me.food--;t.l++;me.help++;fxFeed(me,t);toast("🍔 You fed a teammate: +1 life")}}
+function fFeed(){const me=F.u[0],t=F.u.find(u=>u!==me&&act(u)&&Math.hypot(u.x-me.x,u.y-me.y)<70);if(!t)return toast("Get closer to a teammate to feed them.");if(me.food>0){me.food--;t.l++;me.help++;fxFeed(me,t);toast("🍔 You fed a teammate: +1 life")}}
 function fRevive(){const me=F.u[0],w=F.u.find(u=>u.rs>0&&!u.out);if(w&&me.cd<=0){w.rs=.01;me.cd=20;me.help++;fxRev(me,w);toast("➕ Teammate revived!")}}
 function hud(){const f=F,me=f.u[0],M=f.M,a=act(me),m=Math.max(0,Math.ceil(f.time)),esc=f.u.filter(u=>u.esc).length;
 const h=`<div class="hud"><div><b>⏱ ${Math.floor(m/60)}:${String(m%60).padStart(2,"0")}</b><br><span class="mut">Escaped ${esc}/5 · need 3</span></div><div><b>🧩 Clue meter</b>${hb(f.meter,100,"#ffd24a")}<span class="mut">${f.key?"🔑 Key generated":"Key at 100%"}</span></div></div><div style="margin:6px 0">${"❤️".repeat(Math.max(0,me.l))} ${me.out?"💀 Eliminated":me.esc?"✅ Escaped":me.rs?"⏳ Respawn in "+Math.ceil(me.rs)+"s":""} · ${FR[me.role].i} ${me.role}${me.role=="Chubby"?" 🍔×"+me.food:""}: ${me.cd>0?"cooldown "+Math.ceil(me.cd)+"s":"ready"} · Clues: ${me.cl.length}${me.code?" · 🔑 <b>"+f.kc+"</b>":""}</div><div class="msg">${f.cc&&f.cv==null?"📹 You’re in a Camera room. Open the cameras to watch the facility. ":""}${f.cv!=null?"📹 Watching "+CAMS[f.cv].n+". You can’t move while the cameras are open. ":""}${M.st>0?"⚡ Mr.Ath is stunned. ":""}${f.toast}</div>`;
@@ -378,7 +378,7 @@ if(me.hid)B.push(["fHide()","Leave locker"]);else if(LK.some(p=>Math.hypot(p[0]-
 if(me.role=="Officer"&&me.cd<=0&&Math.hypot(M.x-me.x,M.y-me.y)<100)B.push(["fTaser()","⚡ Taser"]);
 if(me.role=="Chubby"&&me.food>0){B.push(["fEat()","🍔 Eat"]);B.push(["fFeed()","🍔 Feed teammate"])}
 if(me.role=="Medic"&&me.cd<=0&&f.u.some(u=>u.rs>0&&!u.out))B.push(["fRevive()","➕ Revive teammate"])}else if(me.esc||me.out){B.push(["fSpec(-1)","◀ Previous"]);B.push(["fSpec(1)","Next ▶"])}
-const bs=B.map(b=>`<button class="btn p" onclick="${b[0]}">${b[1]}</button>`).join("");if(bs!=f.bs){f.bs=bs;$("#fb").innerHTML=bs}}
+const bs=B.map(b=>`<button class="btn p" onclick="${f.guest&&!/fCam|fSpec|fExit/.test(b[0])?`uSend({t:'act',n:'${b[0].split("(")[0]}'})`:b[0]}">${b[1]}</button>`).join("");if(bs!=f.bs){f.bs=bs;$("#fb").innerHTML=bs}}
 const CVW=440,CVH=330,VIS=165,CAMS=[[277,300,"Cam 1"],[277,740,"Cam 2"],[610,241,"Cam 3"],[777,500,"Cam 4"],[1059,560,"Cam 5"],[621,360,"Cam 6"],[917,505,"Cam 7"],[917,690,"Cam 8"]].map(c=>({x:c[0],y:c[1],n:c[2]}));
 const RCOL={Officer:"#4f86ff",Techie:"#35c6d9",Athlete:"#3ddc84",Chubby:"#ff9a5b",Medic:"#ff6fa8"};
 function fCam(i){F.cv=i;sfx("cam")}
@@ -441,7 +441,7 @@ if(f.ptr.on&&act(me)&&f.cv==null&&!me.hid){g.strokeStyle="rgba(255,210,74,.7)";g
 if(!all){g.setTransform(1,0,0,1,0,0);const px=560+(tg.x-cm.x)*K,py=420+(tg.y-cm.y)*K,r=VIS*K,gr=g.createRadialGradient(px,py,r*.45,px,py,r);gr.addColorStop(0,"rgba(4,5,16,0)");gr.addColorStop(1,"rgba(4,5,16,.97)");g.fillStyle=gr;g.fillRect(0,0,1120,840)}
 W();if(vis(M.x,M.y)){g.fillStyle="rgba(212,24,44,"+(.16+.08*Math.sin(f.clk*5))+")";g.beginPath();g.arc(M.x,M.y,28+3*Math.sin(f.clk*5),0,7);g.fill();if(M.st>0)for(let i=0;i<3;i++){const a=f.clk*4+i*2.094;g.font="16px sans-serif";g.fillStyle="#ffe27a";g.fillText("⚡",M.x+Math.cos(a)*24,M.y+Math.sin(a)*14-6)}g.fillStyle="#d4182c";g.beginPath();g.arc(M.x,M.y,15,0,7);g.fill();g.strokeStyle="#fff";g.lineWidth=2;g.stroke();g.textAlign="center";g.font="20px sans-serif";g.fillText("👺",M.x,M.y+7);g.font="bold 11px sans-serif";g.fillStyle="#fff";g.fillText("Mr.Ath",M.x,M.y-22);if(M.st>0)g.fillText("⚡ stunned",M.x,M.y+32)}
 g.setTransform(1,0,0,1,0,0);const dm=Math.hypot(me.x-M.x,me.y-M.y);if(act(me)&&dm<220){g.fillStyle=`rgba(255,0,0,${(1-dm/220)*.3})`;g.fillRect(0,0,1120,840)}g.setTransform(1,0,0,1,0,0);if(spec&&!feed){g.fillStyle="rgba(0,0,0,.45)";g.fillRect(0,0,1120,64);g.textAlign="center";g.fillStyle="#fff";g.font="bold 28px sans-serif";g.fillText("👁 Spectating: "+(tg===me?"nobody left":tg.role),560,42)}if(feed){g.fillStyle="rgba(0,255,140,.07)";g.fillRect(0,0,1120,840);g.fillStyle="rgba(0,0,0,.16)";for(let y=0;y<840;y+=6)g.fillRect(0,y,1120,2);g.strokeStyle="#3ddc84";g.lineWidth=6;g.strokeRect(3,3,1114,834);g.textAlign="left";g.fillStyle="#fff";g.font="bold 30px monospace";g.fillText("📹 "+CAMS[f.cv].n+" · "+area(CAMS[f.cv].x,CAMS[f.cv].y),24,50);g.fillStyle="#ff3b3b";g.fillText("● REC",940,50)}}
-function over(){const f=F;if(f.over)return;f.over=true;$("#ru").innerHTML="";const esc=f.u.filter(u=>u.esc).length,win=esc>=3,sc=u=>Math.max(0,Math.round(u.ok*100+(u.esc?150:0)+u.help*40-u.bad*20-u.d*50)),L=f.u.map(u=>({u,s:sc(u)})).sort((a,b)=>b.s-a.s),t0=L[0],nm=u=>u.me?"You":"Bot "+u.role,st=u=>u.esc?"✅ Escaped":u.out?"💀 Eliminated":"⏰ Time out";
+function over(){const f=F;if(f.over)return;f.over=true;if(f.net&&NET){f.done=1;if(!NET.slot)uSend({t:"end",st:f.u.map(u=>({ok:u.ok,bad:u.bad,d:u.d,help:u.help,esc:u.esc,out:u.out}))});const n=NET;setTimeout(()=>{if(NET===n)uLeave()},1500)}$("#ru").innerHTML="";const esc=f.u.filter(u=>u.esc).length,win=esc>=3,sc=u=>Math.max(0,Math.round(u.ok*100+(u.esc?150:0)+u.help*40-u.bad*20-u.d*50)),L=f.u.map(u=>({u,s:sc(u)})).sort((a,b)=>b.s-a.s),t0=L[0],nm=u=>u.me?"You":(u.h!=null||u.friend?"Friend ":"Bot ")+u.role,st=u=>u.esc?"✅ Escaped":u.out?"💀 Eliminated":"⏰ Time out";
 f.win=win;ambStop();sfx(win?"win":"lose");setTimeout(()=>sfx("mvp"),900);f.c=Math.max(0,Math.min(5,Math.round(f.u[0].ok*2-f.u[0].bad*.5-f.u[0].d)));
 modal(`<div class="sb"><h2 class="${win?"ok":"bad"}" style="text-align:center;margin:0">${win?"Team escaped!":"Team failed"}</h2><p class="mut" style="text-align:center">${esc}/5 escaped (3 needed to win)</p>
 <div class="mvp"><div style="font-size:2.4rem">👑</div><b>${t0.u.me?"You’re the MVP!":"MVP"}</b><div>${FR[t0.u.role].i} ${nm(t0.u)}</div><div class="gold">${t0.s} pts</div></div>
@@ -463,7 +463,7 @@ const ok=P.s2&&P.r2;
 return`<div class="cq2"><div class="card"><button class="btn" onclick="P.rules=0;render()">← Rules</button><h3>${t} · Get ready</h3></div>
 <div class="card"><h3>1. Choose your subject</h3><div class="grid">${["EM","AM"].map(k=>`<button class="pick ${P.s2==k?"on":""}" onclick="P.s2='${k}';render()"><div style="font-size:2.2rem">${E[k]}</div><b>${SUB[k]}</b></button>`).join("")}</div></div>
 <div class="card"><h3>2. Choose your role</h3><div class="grid">${Object.keys(FR).map(r=>`<button class="pick ${P.r2==r?"on":""}" onclick="P.r2='${r}';render()"><div style="font-size:2.2rem">${FR[r].i}</div><b>${r}</b><div>${"❤️".repeat(FR[r].l)}</div><div style="margin:4px 0">${bxs(FR[r].s,"bl")}</div><div class="mut" style="font-size:.85rem">${FR[r].d}</div></button>`).join("")}</div></div>
-<button class="btn p" ${ok?"":"disabled"} style="width:100%;padding:14px" onclick="facility()">${ok?`Start as ${P.r2} · ${SUB[P.s2]}`:"Pick a subject and a role to start"}</button></div>`}
+<button class="btn p" ${ok?"":"disabled"} style="width:100%;padding:14px" onclick="facility()">${ok?`Start as ${P.r2} · ${SUB[P.s2]}`:"Pick a subject and a role to start"}</button><div class="card"><h3>🌐 Play with friends</h3><p>Up to 5 players on one team. Bots fill empty places.</p><button class="btn p" onclick="uOnline(0,'fac')">Create room</button> <button class="btn" onclick="uOnline(1,'fac')">Join with code</button></div></div>`}
 function kill(k,v){sfx("kill");if(k)k.k++;v.d++;const nm=u=>u.me?"You":(u.t?"Red ":"Blue ")+u.role,e=document.createElement("div");e.className="kf "+((k&&k.me)||v.me?"ky":k&&k.t?"kr":"kb");e.innerHTML=`<span>${k?IC[k.role]:"💥"}</span> <b>${k?nm(k):"Someone"}</b> ⚔️ eliminated 💀 <span>${IC[v.role]}</span> <b>${nm(v)}</b>`;$("#tk").appendChild(e);setTimeout(()=>e.remove(),2800);v.by=null}
 function mv(k){const g=G;sfx("step");g.busy=true;g.u.forEach(x=>{if(x.out||x.cd)return;if(x.me){if(k)x.n=k;return}const r=Math.random(),l=adj(x.n);x.n=r<.65?nxt(x.n,x.t?"hq1":"hq2"):r<.8?x.n:l[Math.floor(Math.random()*l.length)]});
 g.u.filter(m=>m.role=="Medic"&&!m.out).forEach(m=>g.u.forEach(a=>{if(!a.out&&m.n&&a.t==m.t&&a.n==m.n){const h=Math.min(20,a.mx-a.hp);if(h>0){fxHeal(upos(a),h);m.hl+=h}a.hp=Math.min(a.mx,a.hp+20)}}));g.u.forEach(x=>{if(x.cd&&!--x.cd){const sp=x.t?"sp2":"sp1";if(g.s[sp]>0){x.n=sp;sfx("respawn");g.log.push((x.t?"Red ":"Blue ")+x.role+" respawned.")}else x.out=true}});draw();setTimeout(res,250)}
@@ -496,18 +496,40 @@ h("🏆 Rewards","XP depends on winning, targets eliminated and right and wrong 
 const ok=P.s3&&P.fc!=null;
 return`<div class="cq2"><div class="card"><button class="btn" onclick="P.rules=0;render()">← Rules</button><h3>Choose your subject</h3><div class="grid">${[["CHI","Chinese as a Foreign Language"],["GER","German A2"]].map(([k,n])=>`<button class="pick ${P.s3==k?"on":""}" onclick="P.s3='${k}';render()">${n}</button>`).join("")}</div></div><div class="card"><h3>Choose your faction</h3><div class="grid">${UF.map(([n,c],i)=>`<button class="pick ${P.fc===i?"on":""}" style="color:${c}" onclick="P.fc=${i};render()">${n}</button>`).join("")}</div></div><button class="btn p" style="width:100%" ${ok?"":"disabled"} onclick="loading('🕵️ Undercover Linguists','Check all three thirds before you attack.',ulStart,1600)">Start match</button><div class="card"><h3>🌐 Play with friends (test)</h3><p>Full match with friends. Bots fill empty places.</p><button class="btn p" onclick="uOnline()">Create room</button> <button class="btn" onclick="uOnline(1)">Join with code</button></div></div>`}
 let Z=null;
+const FK=["x","y","l","hid","rs","esc","out","cl","code","cd","food","ok","bad","d","help"];
+function fHost(){const ids=Object.keys(NET.pals).slice(0,4);modal("");facility0(ids.map(i=>NET.pals[i]));const f=F;f.net=1;
+ids.forEach((id,i)=>f.u[i+1].h=+id);
+ids.forEach((id,i)=>uSend({t:"start",to:+id,you:i+1,u:f.u.map((u,j)=>({role:u.role,friend:j==0||u.h!=null}))}));
+NET.iv=setInterval(()=>{if(F!==f||f.over)return;uSend({t:"s",u:f.u.map(u=>FK.map(k=>u[k])),M:[f.M.x,f.M.y,f.M.st],c:f.cl.map(c=>c.t),g:[f.meter,f.key,f.kc,f.time]})},66)}
+function fHuman(u,dt){const f=F;if(u.rs>0||u.out||u.esc||u.hid)return;if(u.to)walk(u,u.to.x,u.to.y,dt);const c=f.cl.find(c=>!c.t&&Math.hypot(c.x-u.x,c.y-u.y)<18);if(c){c.t=true;u.asked=1;u.to=null;uSend({t:"ask",to:u.h})}}
+function fDo(u,n){const f=F,fn={fMachine,fCode,fHide,fTaser,fEat,fFeed,fRevive}[n];if(!act(u))return;if(n=="esc"){if(u.code&&inZ(u,"exit")){u.esc=true;fxEsc(u)}return}if(!fn||((n=="fMachine"||n=="fCode")&&!inZ(u,"gen"))||(n=="fCode"&&!f.key))return;
+const me=f.u[0],t=f.toast,tt=f.tt;f.toast="";f.u[0]=u;fn();f.u[0]=me;if(f.toast)uSend({t:"ft",to:u.h,a:f.toast});f.toast=t;f.tt=tt}
+function gTick(dt){const f=F,me=f.u[0];f.tt-=dt;if(f.tt<=0)f.toast="";f.cc=me.role=="Techie"&&act(me)&&inZ(me,"cam");if(!f.cc)f.cv=null;
+for(const u of f.u)if(u.tx!=null){const k=Math.min(1,dt*18);u.x+=(u.tx-u.x)*k;u.y+=(u.ty-u.y)*k}
+let to=null;if(f.ptr.on&&act(me)&&!me.hid&&f.cv==null){to={x:f.cam.x+(f.ptr.fx-.5)*CVW,y:f.cam.y+(f.ptr.fy-.5)*CVH};f.ptr.x=to.x;f.ptr.y=to.y}
+if((f.last+=dt)>.06){f.last=0;uSend({t:"in",to})}}
+function fMsg(d){if(!NET)return;const f=F&&F.net&&!F.over?F:null;
+if(!NET.slot){if(d.t=="hi"){NET.pals[d.from]=d.r;uLobby();return}const u=f&&f.u.find(u=>u.h===d.from);if(!u)return;
+if(d.t=="in")u.to=d.to;if(d.t=="act")fDo(u,d.n);if(d.t=="ans"&&u.asked){u.asked=0;d.ok?u.ok++:u.bad++;u.cl.push({ok:d.ok})}return}
+if(d.t=="start"){modal("");facility0();const g=F;g.net=g.guest=1;g.last=0;g.ord=d.u.map((_,i)=>i).sort((a,b)=>(b==d.you)-(a==d.you));const base=g.u[0];g.u=g.ord.map(i=>({...base,...d.u[i],me:i==d.you,sp:FR[d.u[i].role].s,l:FR[d.u[i].role].l,cl:[]}));return}
+if(!f)return;
+if(d.t=="s"){const me=f.u[0],was={l:me.l,out:me.out};f.ord.forEach((i,j)=>{const u=f.u[j],v=Object.fromEntries(FK.map((k,n)=>[k,d.u[i][n]]));u.tx=v.x;u.ty=v.y;if(Math.hypot(u.x-v.x,u.y-v.y)<60){delete v.x;delete v.y}Object.assign(u,v)});
+[f.M.x,f.M.y,f.M.st]=d.M;d.c.forEach((t,i)=>f.cl[i].t=t);[f.meter,f.key,f.kc,f.time]=d.g;if(me.l<was.l){sfx("caught");toast("You were caught by Mr.Ath!")}if(me.out&&!was.out)escFx(true)}
+if(d.t=="ask")ask(f.sub,ok=>{uSend({t:"ans",ok});toast(ok?"✅ Clue solved. Take it to the R&D room.":"❌ Wrong, but carry the clue to the R&D room anyway.")},"Clue");
+if(d.t=="ft")toast(d.a);
+if(d.t=="end"){f.ord.forEach((i,j)=>Object.assign(f.u[j],d.st[i]));over()}}
 let NET=null;
 const uSend=d=>NET&&NET.s.emit("msg",d),uMen=g=>g.all.filter(p=>p.me||p.h!=null);
 function uLeave(){if(NET){clearInterval(NET.iv);NET.s.disconnect();NET=null}}
-function uOnline(join){if(!P.s3||P.fc==null)return alert("Choose your subject and faction first.");
+function uOnline(join,game="ul"){if(game=="ul"?!P.s3||P.fc==null:!P.s2||!P.r2)return alert("Finish your choices first.");
 const want=join?(prompt("Type your friend’s room code")||"").trim():"";if(join&&!want)return;
-const go=()=>{uLeave();Z=null;const s=io();s.emit("join",want,r=>{if(r.error){s.disconnect();return alert(r.error)}
-NET={s,code:r.code,slot:r.slot,pals:{}};s.on("msg",uMsg);
-s.on("gone",n=>{if(!NET)return;if(Z&&Z.over){if(n==0)uLeave();return}if(n==0){uLeave();Z=null;modal("");render();alert("The host left the room.")}else{delete NET.pals[n];const p=Z&&Z.all.find(q=>q.h==n);if(p){p.h=null;p.go=null;uTarget(p)}uLobby()}});
-if(r.slot)uSend({t:"hi",fc:P.fc});uLobby()})};
+const go=()=>{uLeave();Z=null;F=null;const s=io();s.emit("join",want,r=>{if(r.error){s.disconnect();return alert(r.error)}
+NET={s,game,code:r.code,slot:r.slot,pals:{}};s.on("msg",d=>{if(!NET)return;if(NET.slot){if(d.from!==0||(d.to!=null&&d.t!="s"&&d.to!==NET.slot))return;if(d.t=="no"){uLeave();modal("");return alert("That room is for the other game mode.")}}else if(d.t=="hi"&&d.g!==NET.game)return uSend({t:"no",to:d.from});(NET.game=="fac"?fMsg:uMsg)(d)});
+s.on("gone",n=>{if(!NET)return;if((Z&&Z.over)||(F&&F.net&&F.over)){if(n==0)uLeave();return}if(n==0){uLeave();Z=null;if(F)F.over=true;modal("");render();alert("The host left the room.")}else{delete NET.pals[n];const fu=F&&!F.over&&F.u.find(q=>q.h===n);if(fu)fu.h=null;const p=Z&&Z.all.find(q=>q.h==n);if(p){p.h=null;p.go=null;uTarget(p)}uLobby()}});
+if(r.slot)uSend({t:"hi",g:game,fc:P.fc,r:P.r2});uLobby()})};
 if(window.io)return go();const t=document.createElement("script");t.src="/socket.io/socket.io.js";t.onload=go;t.onerror=()=>alert("Online play only works from your Render link.");document.head.appendChild(t)}
-function uLobby(){if(!NET||Z)return;modal(`<h2>Room ${NET.code}</h2><p>${NET.slot?"Waiting for the host to start…":`Friends joined: ${Object.keys(NET.pals).length}. Bots fill the other places.`}</p>${NET.slot?"":`<button class="btn p" onclick="uHost()">Start match</button> `}<button class="btn" onclick="uLeave();modal('')">Leave</button>`)}
-function uHost(){modal("");ulStart();const g=Z;g.net=1;
+function uLobby(){if(!NET||Z||(F&&!F.over))return;modal(`<h2>Room ${NET.code}</h2><p>${NET.slot?"Waiting for the host to start…":`Friends joined: ${Object.keys(NET.pals).length}. Bots fill the other places.`}</p>${NET.slot?"":`<button class="btn p" onclick="uHost()">Start match</button> `}<button class="btn" onclick="uLeave();modal('')">Leave</button>`)}
+function uHost(){if(NET.game=="fac")return fHost();modal("");ulStart();const g=Z;g.net=1;
 for(const [slot,fc] of Object.entries(NET.pals)){const free=g.all.filter(p=>!p.n&&!p.me&&p.h==null),p=free.find(q=>q.fac==fc)||free[0];if(p){p.h=+slot;p.cd=0}}
 for(const p of g.all)if(p.h!=null)uSend({t:"start",to:p.h,you:g.all.indexOf(p),a:g.all.map(q=>({f:q.f,n:q.n,fac:q.fac,friend:q.me||q.h!=null}))});
 NET.iv=setInterval(()=>{if(Z!==g){uLeave();return}if(g.over)return;uSend({t:"s",c:g.clues,sh:g.shot&&{a:{x:g.shot.a.x,y:g.shot.a.y},b:{x:g.shot.b.x,y:g.shot.b.y},t:.15},a:g.all.map(p=>[p.x,p.y,p.an,p.dead,g.all.indexOf(p.t),p.cl,p.wp&&p.wp.t>0?p.wp:0])})},66)}
