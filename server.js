@@ -14,13 +14,13 @@ io.on("connection", socket => {
     let slot = 0; while ([...room.values()].includes(slot)) slot++;
     room.set(socket.id, slot); code = c; socket.join(c); reply({ code, slot });
   });
-  socket.on("me", p => {
-    if (!code || !p || ![p.x, p.y, p.an].every(Number.isFinite)) return;
-    socket.to(code).emit("peer", { id: socket.id, slot: rooms.get(code).get(socket.id), x: p.x, y: p.y, an: p.an });
+  socket.on("msg", d => {
+    if (code && d && typeof d === "object") socket.to(code).emit("msg", { ...d, from: rooms.get(code).get(socket.id) });
   });
   socket.on("disconnect", () => {
     const room = rooms.get(code); if (!room) return;
-    room.delete(socket.id); socket.to(code).emit("gone", socket.id);
+    const slot = room.get(socket.id); room.delete(socket.id); socket.to(code).emit("gone", slot);
+    if (slot === 0) rooms.delete(code);
     if (!room.size) rooms.delete(code);
   });
 });
