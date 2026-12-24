@@ -500,7 +500,7 @@ function uOnline(join){const want=join?(prompt("Type your friend’s room code")
 const go=()=>{const s=io();s.on("connect_error",()=>modal(`<p>Can’t reach the server. Try again.</p><button class="btn p" onclick="modal('')">OK</button>`));
 s.emit("join",want,r=>{if(r.error){s.disconnect();alert(r.error);return}uRoom(s,r)})};
 if(window.io)return go();const t=document.createElement("script");t.src="/socket.io/socket.io.js";t.onload=go;t.onerror=()=>alert("Online play only works from your Render link.");document.head.appendChild(t)}
-function uRoom(s,r){const make=slot=>({f:[slot,(slot*7+3)%30,(slot*11+5)%30],fac:slot%5,x:60+slot*26,y:195,an:0,dead:0,n:false}),me={...make(r.slot),me:true},peers={};
+function uRoom(s,r){const make=slot=>({f:[slot,(slot*7+3)%30,(slot*11+5)%30],fac:slot%5,x:100+slot*22,y:195,an:0,dead:0,n:false}),me={...make(r.slot),me:true},peers={};
 const g=Z={all:[me],me,clues:[],fx:[],aim:null,ptr:null,shot:null,lt:0,msg:""};
 $("#app").className="";$("#app").innerHTML=`<div class="gm"><div class="gt"><b>🕵️ Room ${r.code}</b><span style="flex:1"></span><button class="btn" onclick="Z=null;render()">Leave</button></div><div style="display:flex;gap:10px;align-items:center"><canvas id="ut" width="60" height="60"></canvas><canvas id="us" width="60" height="60"></canvas><small id="ui"></small></div><canvas id="uc" style="flex:1;min-height:0;width:100%;touch-action:none"></canvas></div>`;
 const c=$("#uc"),pt=e=>{const b=c.getBoundingClientRect();return{sx:e.clientX-b.left,sy:e.clientY-b.top}};
