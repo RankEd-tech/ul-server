@@ -494,24 +494,43 @@ h("🕹️ Controls","Hold the mouse or touch to walk there. Double-click or dou
 h("🏆 Rewards","XP depends on winning, targets eliminated and right and wrong answers. Paper has no XP loss.")+
 `<button class="btn p" style="width:100%" onclick="P.rules=1;render()">Choose my subject and faction</button></div>`;
 const ok=P.s3&&P.fc!=null;
-return`<div class="cq2"><div class="card"><button class="btn" onclick="P.rules=0;render()">← Rules</button><h3>Choose your subject</h3><div class="grid">${[["CHI","Chinese as a Foreign Language"],["GER","German A2"]].map(([k,n])=>`<button class="pick ${P.s3==k?"on":""}" onclick="P.s3='${k}';render()">${n}</button>`).join("")}</div></div><div class="card"><h3>Choose your faction</h3><div class="grid">${UF.map(([n,c],i)=>`<button class="pick ${P.fc===i?"on":""}" style="color:${c}" onclick="P.fc=${i};render()">${n}</button>`).join("")}</div></div><button class="btn p" style="width:100%" ${ok?"":"disabled"} onclick="loading('🕵️ Undercover Linguists','Check all three thirds before you attack.',ulStart,1600)">Start match</button><div class="card"><h3>🌐 Play with friends (test)</h3><p>Walk the mansion together. No clues or attacks online yet.</p><button class="btn p" onclick="uOnline()">Create room</button> <button class="btn" onclick="uOnline(1)">Join with code</button></div></div>`}
+return`<div class="cq2"><div class="card"><button class="btn" onclick="P.rules=0;render()">← Rules</button><h3>Choose your subject</h3><div class="grid">${[["CHI","Chinese as a Foreign Language"],["GER","German A2"]].map(([k,n])=>`<button class="pick ${P.s3==k?"on":""}" onclick="P.s3='${k}';render()">${n}</button>`).join("")}</div></div><div class="card"><h3>Choose your faction</h3><div class="grid">${UF.map(([n,c],i)=>`<button class="pick ${P.fc===i?"on":""}" style="color:${c}" onclick="P.fc=${i};render()">${n}</button>`).join("")}</div></div><button class="btn p" style="width:100%" ${ok?"":"disabled"} onclick="loading('🕵️ Undercover Linguists','Check all three thirds before you attack.',ulStart,1600)">Start match</button><div class="card"><h3>🌐 Play with friends (test)</h3><p>Full match with friends. Bots fill empty places.</p><button class="btn p" onclick="uOnline()">Create room</button> <button class="btn" onclick="uOnline(1)">Join with code</button></div></div>`}
 let Z=null;
-function uOnline(join){const want=join?(prompt("Type your friend’s room code")||"").trim():"";if(join&&!want)return;
-const go=()=>{const s=io();s.on("connect_error",()=>modal(`<p>Can’t reach the server. Try again.</p><button class="btn p" onclick="modal('')">OK</button>`));
-s.emit("join",want,r=>{if(r.error){s.disconnect();alert(r.error);return}uRoom(s,r)})};
+let NET=null;
+const uSend=d=>NET&&NET.s.emit("msg",d),uMen=g=>g.all.filter(p=>p.me||p.h!=null);
+function uLeave(){if(NET){clearInterval(NET.iv);NET.s.disconnect();NET=null}}
+function uOnline(join){if(!P.s3||P.fc==null)return alert("Choose your subject and faction first.");
+const want=join?(prompt("Type your friend’s room code")||"").trim():"";if(join&&!want)return;
+const go=()=>{uLeave();Z=null;const s=io();s.emit("join",want,r=>{if(r.error){s.disconnect();return alert(r.error)}
+NET={s,code:r.code,slot:r.slot,pals:{}};s.on("msg",uMsg);
+s.on("gone",n=>{if(!NET)return;if(n==0){uLeave();Z=null;modal("");render();alert("The host left the room.")}else{delete NET.pals[n];const p=Z&&Z.all.find(q=>q.h==n);if(p){p.h=null;p.go=null;uTarget(p)}uLobby()}});
+if(r.slot)uSend({t:"hi",fc:P.fc});uLobby()})};
 if(window.io)return go();const t=document.createElement("script");t.src="/socket.io/socket.io.js";t.onload=go;t.onerror=()=>alert("Online play only works from your Render link.");document.head.appendChild(t)}
-function uRoom(s,r){const make=slot=>({f:[slot,(slot*7+3)%30,(slot*11+5)%30],fac:slot%5,x:100+slot*22,y:195,an:0,dead:0,n:false}),me={...make(r.slot),me:true},peers={};
-const g=Z={all:[me],me,clues:[],fx:[],aim:null,ptr:null,shot:null,lt:0,msg:""};
-$("#app").className="";$("#app").innerHTML=`<div class="gm"><div class="gt"><b>🕵️ Room ${r.code}</b><span style="flex:1"></span><button class="btn" onclick="Z=null;render()">Leave</button></div><div style="display:flex;gap:10px;align-items:center"><canvas id="ut" width="60" height="60"></canvas><canvas id="us" width="60" height="60"></canvas><small id="ui"></small></div><canvas id="uc" style="flex:1;min-height:0;width:100%;touch-action:none"></canvas></div>`;
-const c=$("#uc"),pt=e=>{const b=c.getBoundingClientRect();return{sx:e.clientX-b.left,sy:e.clientY-b.top}};
-g.world=p=>({x:g.cam.x+(p.sx-c.width/2)/g.cam.k,y:g.cam.y+(p.sy-c.height/2)/g.cam.k});
-c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);g.ptr=g.aim=pt(e)};c.onpointermove=e=>{g.aim=pt(e);if(g.ptr)g.ptr=g.aim};c.onpointerup=c.onpointercancel=()=>g.ptr=null;
-s.on("peer",p=>{let q=peers[p.id];if(!q){q=peers[p.id]=make(p.slot);g.all.push(q);uToast("A player is in your room","#3ddc84")}q.x=p.x;q.y=p.y;q.an=p.an});
-s.on("gone",id=>{g.all=g.all.filter(p=>p!=peers[id]);delete peers[id];uToast("A player left","#ffd24a")});
-const send=setInterval(()=>s.emit("me",{x:me.x,y:me.y,an:me.an}),50);
-const loop=ts=>{if(Z!==g||!c.isConnected){clearInterval(send);s.disconnect();return}const dt=Math.min(.05,(ts-(g.lt||ts))/1000);g.lt=ts;
-if(g.ptr&&g.cam)uStep(me,g.world(g.ptr),110,dt);if(g.aim&&g.cam){const w=g.world(g.aim);me.an=Math.atan2(w.y-me.y,w.x-me.x)}
-g.msg=`Share code ${r.code}. Players here: ${g.all.length}.`;uAmbient(g,me,dt);uPaint(c);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+function uLobby(){if(!NET||Z)return;modal(`<h2>Room ${NET.code}</h2><p>${NET.slot?"Waiting for the host to start…":`Friends joined: ${Object.keys(NET.pals).length}. Bots fill the other places.`}</p>${NET.slot?"":`<button class="btn p" onclick="uHost()">Start match</button> `}<button class="btn" onclick="uLeave();modal('')">Leave</button>`)}
+function uHost(){modal("");ulStart();const g=Z;g.net=1;
+for(const [slot,fc] of Object.entries(NET.pals)){const free=g.all.filter(p=>!p.n&&!p.me&&p.h==null),p=free.find(q=>q.fac==fc)||free[0];if(p){p.h=+slot;p.cd=0}}
+for(const p of g.all)if(p.h!=null)uSend({t:"start",to:p.h,you:g.all.indexOf(p),a:g.all.map(q=>({f:q.f,n:q.n,fac:q.fac,friend:q.me||q.h!=null}))});
+NET.iv=setInterval(()=>{if(Z!==g){uLeave();return}if(g.over)return;uSend({t:"s",c:g.clues,sh:g.shot&&{a:{x:g.shot.a.x,y:g.shot.a.y},b:{x:g.shot.b.x,y:g.shot.b.y},t:.15},a:g.all.map(p=>[p.x,p.y,p.an,p.dead,g.all.indexOf(p.t),p.cl,p.wp&&p.wp.t>0?p.wp:0])})},66)}
+function uMsg(d){if(!NET)return;const g=Z;
+if(!NET.slot){if(d.t=="hi"){NET.pals[d.from]=d.fc;uLobby();return}const p=g&&g.all.find(q=>q.h==d.from);if(!p||p.dead||g.over)return;
+if(d.t=="in"){p.to=d.to;if(Number.isFinite(d.an))p.an=d.an}if(d.t=="hit")uAttack(d.at,p);
+if(d.t=="ans"&&p.asked){if(d.ok){p.ok=(p.ok||0)+1;const j=p.cl.indexOf(0);if(j>=0&&p.t==p.asked)p.cl[j]=1}else p.bad=(p.bad||0)+1;p.asked=null}return}
+if(d.from!==0||(d.to!=null&&d.t!="s"&&d.to!==NET.slot))return;
+if(d.t=="start")uGuest(d);if(!Z)return;
+if(d.t=="s"){d.a.forEach((v,i)=>{const p=Z.all[i];[p.x,p.y,p.an,p.dead]=v;p.t=Z.all[v[4]]||null;p.cl=v[5];p.wp=v[6]||null});Z.clues=d.c;if(d.sh&&!Z.shot)Z.shot=d.sh}
+if(d.t=="ask")ask(P.s3,ok=>uSend({t:"ans",ok}),"Decode the clue");
+if(d.t=="toast")uToast(...d.a);
+if(d.t=="end"){d.st.forEach((v,i)=>Object.assign(Z.all[i],v));uEnd(d.st.map((v,i)=>Z.all[i]).some(p=>!p.n&&!p.dead&&p.fac==Z.me.fac))}}
+function uGuest(d){modal("");const all=d.a.map((q,i)=>({...q,x:0,y:0,an:0,dead:0,cl:[0,0,0],t:null,me:i==d.you}));
+const g=Z={all,me:all[d.you],m:P.m,net:1,clues:[],fx:[],aim:null,ptr:null,shot:null,lt:0,tap:0,msg:`Room ${NET.code}`};
+$("#app").className="";$("#app").innerHTML=`<div class="gm"><div class="gt"><b>🕵️ Room ${NET.code}</b><span style="flex:1"></span><button class="btn" onclick="uLeave();Z=null;render()">Quit</button></div><div style="display:flex;gap:10px;align-items:center"><canvas id="ut" width="60" height="60"></canvas><canvas id="us" width="60" height="60"></canvas><small id="ui"></small></div><canvas id="uc" style="flex:1;min-height:0;width:100%;touch-action:none"></canvas></div>`;
+const c=$("#uc"),pt=e=>{const b=c.getBoundingClientRect();return{sx:e.clientX-b.left,sy:e.clientY-b.top}},world=p=>({x:g.cam.x+(p.sx-c.width/2)/g.cam.k,y:g.cam.y+(p.sy-c.height/2)/g.cam.k});
+c.onpointerdown=e=>{if(!g.cam)return;const p=pt(e),n=Date.now();c.setPointerCapture(e.pointerId);g.aim=p;if(n-g.tap<350&&Math.hypot(p.sx-g.tp.sx,p.sy-g.tp.sy)<40){uSend({t:"hit",at:world(p)});g.tap=0;return}g.tap=n;g.tp=p;g.ptr=p};
+c.onpointermove=e=>{g.aim=pt(e);if(g.ptr)g.ptr=g.aim};c.onpointerup=c.onpointercancel=()=>g.ptr=null;
+let last=0;const loop=ts=>{if(Z!==g||!c.isConnected||g.over)return;const dt=Math.min(.05,(ts-(g.lt||ts))/1000),m=g.me;g.lt=ts;
+if(g.aim&&g.cam&&!m.dead){const w=world(g.aim);m.an=Math.atan2(w.y-m.y,w.x-m.x)}
+if(ts-last>60){last=ts;uSend({t:"in",to:g.ptr&&g.cam?world(g.ptr):null,an:m.an})}
+uAmbient(g,m,dt);if(g.shot&&(g.shot.t-=dt)<0)g.shot=null;uPaint(c);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
 
 const uR=(a,b)=>a+Math.random()*(b-a),uD=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),uFl=p=>p.x>660?2:1,
 uHit=(x,y,r)=>!((x>r&&x<630-r||x>700+r&&x<950-r)&&y>r&&y<390-r)||UR.some(c=>Math.hypot(x-c[0],y-c[1])<c[2]+r)||UW.some(w=>x>w[0]-r&&x<w[0]+w[2]+r&&y>w[1]-r&&y<w[1]+w[3]+r),
@@ -534,33 +553,33 @@ c.onpointermove=e=>{if(!Z)return;Z.aim=pt(e);if(Z.ptr)Z.ptr=Z.aim};c.onpointerup
 function uTarget(p){const e=Z.all.filter(x=>!x.n&&!x.dead&&x.fac!=p.fac);p.t=e[Math.floor(Math.random()*e.length)]||null;p.cl=[0,0,0]}
 function uToast(t,col){const h=$(".gm");if(!h)return;let w=$("#un");if(!w){w=document.createElement("div");w.id="un";w.setAttribute("role","alert");w.style.cssText="position:fixed;left:0;right:0;top:28%;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:40;padding:0 16px";h.appendChild(w)}
 const d=document.createElement("div");d.textContent=t;d.style.cssText=`background:#0b0d24f2;color:#fff;border:3px solid ${col};border-radius:12px;padding:12px 20px;font-weight:700;font-size:1.1rem;text-align:center;box-shadow:0 0 24px ${col}88`;w.appendChild(d);setTimeout(()=>d.remove(),2800)}
-function uNotify(v,by){const me=Z.me,G="#3ddc84",B="#ff5b6e",Y="#ffd24a";
-if(v.me)uToast("💀 You were killed",B);
-else if(!v.n&&v.fac==me.fac)uToast(by.me?"⚠️ You killed your teammate. −10 XP penalty":"💔 Your teammate was killed",B);
-else if(by.me)by.t==v?uToast("🎯 Target eliminated",G):uToast("⚠️ Wrong target eliminated. −10 XP penalty",B);
+function uNotify(v,by,me){const uToast=(...a)=>me.me?window.uToast(...a):uSend({t:"toast",to:me.h,a}),G="#3ddc84",B="#ff5b6e",Y="#ffd24a";
+if(v==me)uToast("💀 You were killed",B);
+else if(!v.n&&v.fac==me.fac)uToast(by==me?"⚠️ You killed your teammate. −10 XP penalty":"💔 Your teammate was killed",B);
+else if(by==me)by.t==v?uToast("🎯 Target eliminated",G):uToast("⚠️ Wrong target eliminated. −10 XP penalty",B);
 else if(me.t==v&&!me.dead)uToast("Your target was eliminated by someone else",Y)}
-function uKill(v,by){uNotify(v,by);v.dead=1;if(by.t==v)by.k++;else by.wk=(by.wk||0)+1;if(uFl(v)==uFl(Z.me))uFx(v.x,v.y,30,v.n?"#ddd":UF[v.fac][1],90,.9,2.2);sfx("kill");if(v.n)return;Z.msg=v.me?"You were eliminated. Watching your partner.":`A ${UF[v.fac][0]} agent was eliminated.`;
+function uKill(v,by){uMen(Z).forEach(q=>uNotify(v,by,q));v.dead=1;if(by.t==v)by.k++;else by.wk=(by.wk||0)+1;if(uFl(v)==uFl(Z.me))uFx(v.x,v.y,30,v.n?"#ddd":UF[v.fac][1],90,.9,2.2);sfx("kill");if(v.n)return;Z.msg=v.me?"You were eliminated. Watching your partner.":`A ${UF[v.fac][0]} agent was eliminated.`;
 Z.all.forEach(p=>{if(!p.n&&!p.dead&&p.t==v)uTarget(p)});
-const left=new Set(Z.all.filter(p=>!p.n&&!p.dead).map(p=>p.fac));if(left.size<2||!left.has(Z.me.fac)){const g=Z,win=left.has(g.me.fac);g.over=1;setTimeout(()=>{if(Z===g)uEnd(win)},1800)}}
-function uAttack(at){const m=Z.me;if(m.dead||Z.cd>0||Z.over)return;const a=Math.atan2(at.y-m.y,at.x-m.x);m.an=a;
+const left=new Set(Z.all.filter(p=>!p.n&&!p.dead).map(p=>p.fac));if(left.size<2||!uMen(Z).some(p=>left.has(p.fac))){const g=Z,win=left.has(g.me.fac);g.over=1;setTimeout(()=>{if(Z===g)uEnd(win)},1800)}}
+function uAttack(at,m=Z.me){if(m.dead||m.cd>0||Z.over)return;const a=Math.atan2(at.y-m.y,at.x-m.x);m.an=a;
 const v=Z.all.filter(x=>x!=m&&!x.dead&&uD(m,x)<230&&Math.abs(Math.atan2(Math.sin(Math.atan2(x.y-m.y,x.x-m.x)-a),Math.cos(Math.atan2(x.y-m.y,x.x-m.x)-a)))*uD(m,x)<18&&uSee(m,x)).sort((p,q)=>uD(m,p)-uD(m,q))[0];
-const knife=v&&uD(m,v)<32&&Math.cos(v.an-a)>.4;Z.cd=1;m.wp={k:knife,t:.6};if(!knife){sfx("whoosh");Z.shot={a:{x:m.x,y:m.y},b:v||at,t:.15}}
-if(!v)return;if(v==m.t){Z.msg=knife?"Silent backstab. New target assigned.":"Target down. New target assigned.";uKill(v,m)}else{const who=v.n?"a civilian":v.fac==m.fac?"your partner":"someone who wasn’t your target";sfx("wrong");uKill(v,m);Z.msg=`You eliminated ${who}. XP penalty applied.`}}
+const knife=v&&uD(m,v)<32&&Math.cos(v.an-a)>.4;m.cd=1;m.wp={k:knife,t:.6};if(!knife){sfx("whoosh");Z.shot={a:{x:m.x,y:m.y},b:v||at,t:.15}}
+if(!v)return;if(v==m.t){Z.msg=knife?"Silent backstab. New target assigned.":"Target down. New target assigned.";uKill(v,m)}else{const who=v.n?"a civilian":v.fac==m.fac?"your partner":"someone who wasn’t your target";sfx("wrong");uKill(v,m);if(m.me)Z.msg=`You eliminated ${who}. XP penalty applied.`}}
 function uStep(p,to,sp,dt){const d=uD(p,to);if(d<4)return false;p.an=Math.atan2(to.y-p.y,to.x-p.x);const s=Math.min(d,sp*dt),x=p.x+Math.cos(p.an)*s,y=p.y+Math.sin(p.an)*s;
 let moved=false;if(!uHit(x,p.y,9)){moved=Math.abs(x-p.x)>.1;p.x=x}if(!uHit(p.x,y,9)){moved=moved||Math.abs(y-p.y)>.1;p.y=y}
 const i=UT.findIndex(t=>Math.hypot(p.x-t[0],p.y-t[1])<22);if(i<0)p.onS=0;else if(!p.onS){const t=UT[(i+2)%4];p.x=t[0];p.y=t[1];p.onS=1;p.go=null}return moved}
 function uLoop(ts){const g=Z,c=$("#uc");if(!g||g.over||!c){return}const dt=Math.min(.05,(ts-(g.lt||ts))/1000);g.lt=ts;const m=g.me;
-if(!g.pz){g.cd=Math.max(0,g.cd-dt);
+if(!g.pz){for(const p of uMen(g)){p.cd-=dt;if(p.h!=null&&!p.dead){if(p.to)uStep(p,p.to,110,dt);const i=p.asked?-1:g.clues.findIndex(q=>uD(p,q)<18);if(i>=0){g.clues[i]=uSpot(0);p.asked=p.t;p.to=null;uSend({t:"ask",to:p.h})}}}
 if(!m.dead&&g.ptr&&g.cam)uStep(m,g.world(g.ptr),110,dt);
-for(const p of g.all){if(p.dead||p.me)continue;let hunt=false;
+for(const p of g.all){if(p.dead||p.me||p.h!=null)continue;let hunt=false;
 if(!p.n&&p.t){p.w-=dt;p.cd-=dt;if(p.w<0){p.w=uR(14,24);const i=p.cl.indexOf(0);if(i>=0){if(Math.random()<.7){p.cl[i]=1;p.ok=(p.ok||0)+1}else p.bad=(p.bad||0)+1}}
 hunt=p.cl.every(Boolean);if(hunt&&p.cd<0&&uD(p,p.t)<110&&uSee(p,p.t)){p.cd=4;p.wp={k:false,t:.6};p.an=Math.atan2(p.t.y-p.y,p.t.x-p.x);if(Math.random()<.35){g.shot={a:{x:p.x,y:p.y},b:p.t,t:.15};uKill(p.t,p);if(g.over)return;continue}}}
 let to=p.go;if(hunt&&p.t)to=uFl(p)==uFl(p.t)?p.t:{x:UT[uFl(p)==1?0:2][0],y:UT[uFl(p)==1?0:2][1]};
 if(!to||!uStep(p,to,p.n?45:70,dt))p.go=uSpot(Math.random()<.85?uFl(p):0)}
-if(!m.dead){const i=g.clues.findIndex(q=>uD(m,q)<18);if(i>=0){g.clues[i]=uSpot(0);g.ptr=null;g.pz=1;const tg=m.t;ask(g.sub,ok=>{g.pz=0;if(ok){g.ok++;const j=m.cl.indexOf(0);if(j>=0&&m.t==tg)m.cl[j]=1;g.msg="Clue decoded."}else{g.bad++;g.msg="Wrong answer. The clue moved."}},"Decode the clue")}}
+if(!m.dead){const i=g.clues.findIndex(q=>uD(m,q)<18);if(i>=0){g.clues[i]=uSpot(0);g.ptr=null;g.pz=!g.net;const tg=m.t;ask(g.sub,ok=>{g.pz=0;if(ok){g.ok++;m.ok=g.ok;const j=m.cl.indexOf(0);if(j>=0&&m.t==tg)m.cl[j]=1;g.msg="Clue decoded."}else{g.bad++;m.bad=g.bad;g.msg="Wrong answer. The clue moved."}},"Decode the clue")}}
 if(!m.dead&&g.aim&&g.cam){const w=g.world(g.aim);if(uD(w,m)>6)m.an=Math.atan2(w.y-m.y,w.x-m.x)}
 for(const p of g.all)if(p.wp)p.wp.t-=dt;
-uAmbient(g,m.dead&&!g.all[1].dead?g.all[1]:m,dt);if(g.shot&&(g.shot.t-=dt)<0)g.shot=null}
+uAmbient(g,m.dead&&g.all.find(p=>!p.n&&!p.dead&&p.fac==m.fac)||m,dt);if(g.shot&&(g.shot.t-=dt)<0)g.shot=null}
 uPaint(c);requestAnimationFrame(uLoop)}
 let UM=null;
 function uMap(){const c=document.createElement("canvas");c.width=1900;c.height=780;const x=c.getContext("2d");x.scale(2,2);let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
@@ -601,7 +620,7 @@ part("M25.5 -5.5 L38 -5.5 Q39.5 -5.5 39.5 -4 L39.5 0 Q39.5 1.5 38 1.5 L25.5 1.5 
 R(27,-5,.8,6,"#0b0d11");R(36,-5,.8,6,"#0b0d11");R(9,-4,.7,3.5,"#111");R(10.8,-4,.7,3.5,"#111");R(8,-6,2,1,"#111");R(21.5,-6,1.2,1,"#111");R(8.5,-4.8,15,.7,"#ffffff55");
 if(p.wp.t>.52){x.fillStyle="#ffd27a";x.beginPath();x.moveTo(40,-4);x.lineTo(47,-2);x.lineTo(40,0);x.fill()}}
 x.fillStyle="#f0c8a0";x.beginPath();x.arc(11,p.wp.k?2:4,3.5,0,7);x.fill();x.restore()}
-function uPaint(c){const g=Z,m=g.me,v=m.dead?g.all[1].dead?m:g.all[1]:m,x=c.getContext("2d");if(c.width!=c.clientWidth||c.height!=c.clientHeight){c.width=c.clientWidth;c.height=c.clientHeight}
+function uPaint(c){const g=Z,m=g.me,v=m.dead&&g.all.find(p=>!p.n&&!p.dead&&p.fac==m.fac)||m,x=c.getContext("2d");if(c.width!=c.clientWidth||c.height!=c.clientHeight){c.width=c.clientWidth;c.height=c.clientHeight}
 const k=Math.max(c.width,c.height)/480;g.cam={x:v.x,y:v.y,k};x.fillStyle="#05061a";x.fillRect(0,0,c.width,c.height);x.save();x.translate(c.width/2,c.height/2);x.scale(k,k);x.translate(-v.x,-v.y);
 const R=(a,b,w,h,f)=>{x.fillStyle=f;x.fillRect(a,b,w,h)},O=(a,b,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(a,b,r,0,7);x.fill()},T=(s,a,b)=>{x.fillStyle="#fff";x.font="11px sans-serif";x.textAlign="center";x.fillText(s,a,b)};
 const up=uFl(v)==2,ox=up?700:0,ow=up?250:630;x.drawImage(UM||(UM=uMap()),ox*2,0,ow*2,780,ox,0,ow,390);
@@ -613,12 +632,12 @@ for(const f of g.fx)if(uFl(f)==uFl(v)){x.globalAlpha=Math.min(1,f.t/f.max*1.5);O
 if(g.shot&&uFl(g.shot.a)==uFl(v)){x.strokeStyle="#fff";x.beginPath();x.moveTo(g.shot.a.x,g.shot.a.y);x.lineTo(g.shot.b.x,g.shot.b.y);x.stroke()}x.restore();
 const a=$("#ut").getContext("2d"),b=$("#us").getContext("2d");a.clearRect(0,0,60,60);b.clearRect(0,0,60,60);if(m.t)face(a,0,0,60,m.t.f,m.cl);if(seen)face(b,0,0,60,seen.f);
 const s=`Left: your target. Right: nearest person in view. ${g.msg} You are on floor ${uFl(v)}. Agents alive: ${g.all.filter(p=>!p.n&&!p.dead).length}/10`;if($("#ui").textContent!=s)$("#ui").textContent=s}
-function uEnd(win){const g=Z,u=U(),i=rk(u.xp);g.over=1;sfx(win?"win":"lose");setTimeout(()=>sfx("mvp"),900);
+function uEnd(win){const g=Z,u=U(),i=rk(u.xp);g.over=1;if(g.net&&NET){if(!NET.slot)uSend({t:"end",st:g.all.map(p=>({ok:p.ok,bad:p.bad,k:p.k,wk:p.wk,dead:p.dead}))});const n=NET;setTimeout(()=>{if(NET===n)uLeave()},1500)}sfx(win?"win":"lose");setTimeout(()=>sfx("mvp"),900);
 const alive=new Set(g.all.filter(p=>!p.n&&!p.dead).map(p=>p.fac)),winner=alive.size==1?[...alive][0]:null;
-const L=g.all.filter(p=>!p.n).map(p=>{const c=p.me?g.ok:p.ok||0,w=p.me?g.bad:p.bad||0,won=p.me?win:p.fac===winner,n=p.k;
+const L=g.all.filter(p=>!p.n).map(p=>{const c=p.ok||0,w=p.bad||0,won=p.me?win:p.fac===winner,n=p.k;
 const wk=p.wk||0,xp=g.m=="paper"?Math.max(0,(won?4+c*2+n*3:0)-wk*10):(won?(i>=4?35:20):-(i>=4?25:5))+n*10+c*5-w*3-wk*10;
-return{p,c,w,n,wk,xp,s:Math.max(0,n*150+c*100-w*20-p.dead*50-wk*75+(won?200:0)),nm:p.me?"You":p.fac==g.me.fac?"Your partner":`${UF[p.fac][0]} ${g.all.indexOf(p)%2+1}`}}).sort((a,b)=>b.s-a.s);
-const my=L.find(r=>r.p.me),d=Math.max(-u.xp,my.xp),coins=g.ok*3+g.me.k*2+(win?5:0),top=L[0];
+return{p,c,w,n,wk,xp,s:Math.max(0,n*150+c*100-w*20-p.dead*50-wk*75+(won?200:0)),nm:p.me?"You":p.h!=null||p.friend?"Friend":p.fac==g.me.fac?"Your partner":`${UF[p.fac][0]} ${g.all.indexOf(p)%2+1}`}}).sort((a,b)=>b.s-a.s);
+const my=L.find(r=>r.p.me),d=Math.max(-u.xp,my.xp),coins=(g.me.ok||0)*3+g.me.k*2+(win?5:0),top=L[0];
 u.xp+=d;u.coins+=coins;u.q.games++;save();
 modal(`<div class="sb"><h2 class="${win?"ok":"bad"}" style="text-align:center;margin:0">${win?"Your faction is the last standing":"Your faction was wiped out"}</h2><p class="mut" style="text-align:center">${d>=0?"+":""}${d} XP · +${coins} 🪙 · ${ic(R[rk(u.xp)][1],1.3)} ${R[rk(u.xp)][0]} (${u.xp} XP)</p>
 <div class="mvp"><div style="font-size:2.4rem">👑</div><b>${top.p.me?"You’re the MVP!":"MVP"}</b><div style="color:${UF[top.p.fac][1]}">${top.nm}</div><div class="gold">${top.s} pts</div></div>
