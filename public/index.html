@@ -351,7 +351,7 @@ const XM={EM:["Simplify 3(x + 2) − x|2x + 6|4x + 6|2x + 2|3x + 2|0","Gradient 
 AM:["Differentiate 3x³|3x²|9x²|9x³|x⁴|1","Solve 2ˣ = 32|3|4|5|6|2","Sum of roots of x² − 5x + 6 = 0|−5|5|6|−6|1","∫ 2x dx =|x² + c|2x² + c|x + c|2 + c|0","sin 30° =|√3/2|1/2|1|√2/2|1","Gradient of y = x² at x = 3|3|6|9|2|1","ln e³ =|e|3|1|3e|1","Discriminant of x² + 4x + 4|0|8|16|4|0"]};
 for(const k in XM)XM[k].forEach(s=>{const a=s.split("|");QB[k].push({q:a[0],o:a.slice(1,5),a:+a[5]})});
 const STUN=5,MS=100,SPW=[277,925],GEN=[621,423],EXS=[[777,893],[1058,921]];
-const FR={Officer:{l:3,s:2,i:"👮",d:"Taser stuns Mr.Ath"},Techie:{l:2,s:2,i:"💻",d:"Opens the cameras in a Camera room to watch the facility"},Athlete:{l:1,s:3,i:"🏃",d:"The fastest runner"},Chubby:{l:4,s:1,i:"🍔",d:"Eat food or feed others for +1 life"},Medic:{l:2,s:2,i:"➕",d:"Revives a teammate who is waiting to respawn"}};
+const FR={Officer:{l:3,s:2,i:"👮",d:"Taser stuns Mr.Ath"},Techie:{l:2,s:2,i:"💻",d:"Opens the cameras in a Camera room to watch the facility"},Athlete:{l:1,s:3,i:"🏃",d:"The fastest runner"},Chubby:{l:4,s:1,i:"🍔",d:"Eat food or feed others for +1 life"},Medic:{l:2,s:2,i:"➕",d:"Revives any fallen teammate, right beside you"}};
 const ZR=[["Room D",55,182,210,335],["Camera room A",55,385,210,540,"cam"],["Room B",55,615,210,770],["Room C",345,383,500,538],["Room A",345,615,500,770],["R&D room",532,308,711,538,"gen"],["Camera room B",840,204,995,357,"cam"],["Room E",840,473,995,628],["Room F",840,650,995,805],["Hallway A",243,207,311,848],["Hallway B",243,207,812,275],["Hallway C",743,207,812,815],["Hallway D",1025,203,1093,845],["Spawn",194,848,360,1005,"spawn"],["Exit A",694,815,860,972,"exit"],["Exit B",975,843,1141,1000,"exit"]];
 const DR=[[210,218,243,295],[210,422,243,498],[210,653,243,730],[311,421,345,498],[311,653,345,730],[583,275,660,308],[812,242,840,320],[812,513,840,590],[995,516,1025,593],[812,692,840,768]],VN=[[305,553,575,600],[528,553,575,680],[528,628,753,680],[805,380,1030,430]];
 const A4=ZR.map(z=>z.slice(1,5)),ALL=A4.concat(DR,VN),NV=A4.concat(DR);
@@ -395,7 +395,7 @@ const dm=Math.hypot(M.x-b.x,M.y-b.y);
 if(dm<130&&M.st<=0){const L=LK.map(p=>[p,Math.hypot(p[0]-b.x,p[1]-b.y)]).sort((p,q)=>p[1]-q[1])[0];if(L[1]<90){b.x=L[0][0];b.y=L[0][1];b.hid=true;burst(b.x,b.y,"#bbb",8,40,.4);b.ht=4+Math.random()*3;return}}
 if(b.role=="Officer"&&dm<80&&b.cd<=0&&M.st<=0){M.st=STUN;b.cd=30;b.help++;fxTaser(b)}
 if(b.role=="Chubby"&&b.food>0&&b.l<=1){b.food--;b.l++;b.help++;fxEat(b)}
-if(b.role=="Medic"&&b.cd<=0){const w=f.u.find(u=>u.rs>0&&!u.out);if(w){w.rs=.01;b.cd=20;b.help++;fxRev(b,w)}}
+if(b.role=="Medic"&&b.cd<=0){const w=f.u.find(u=>u.rs>0&&!u.out);if(w){revive(b,w);b.cd=20}}
 b.t-=dt;if(b.t<=0||!b.dist){b.t=.5;b.g=goal(b);b.dist=flood(GP,b.g[0],b.g[1])}
 if(dist(b.g,[b.x,b.y])<20){arrive(b,b.g);return}
 const n=stepTo(b.dist,b.x,b.y);if(n)walk(b,n[0],n[1],dt)}
@@ -415,7 +415,10 @@ function fHide(){sfx("locker");const me=F.u[0];if(me.hid){me.hid=false;return}co
 function fTaser(){const me=F.u[0];if(me.cd>0||Math.hypot(F.M.x-me.x,F.M.y-me.y)>100)return;F.M.st=STUN;me.cd=30;me.help++;fxTaser(me);toast("⚡ Mr.Ath is stunned!")}
 function fEat(){const me=F.u[0];if(me.food>0){me.food--;me.l++;fxEat(me);toast("🍔 +1 life")}}
 function fFeed(){const me=F.u[0],t=F.u.find(u=>u!==me&&act(u)&&Math.hypot(u.x-me.x,u.y-me.y)<70);if(!t)return toast("Get closer to a teammate to feed them.");if(me.food>0){me.food--;t.l++;me.help++;fxFeed(me,t);toast("🍔 You fed a teammate: +1 life")}}
-function fRevive(){const me=F.u[0],w=F.u.find(u=>u.rs>0&&!u.out);if(w&&me.cd<=0){w.rs=.01;me.cd=20;me.help++;fxRev(me,w);toast("➕ Teammate revived!")}}
+const fallen=()=>F.u.map((w,j)=>[w,j]).filter(([w])=>!w.esc&&(w.out||w.rs>0));
+function revive(m,w){if(!w||w.esc||!(w.out||w.rs>0))return false;const wasOut=w.out;w.out=false;w.rs=0;w.l=Math.max(1,w.l);w.hid=false;w.to=null;w.asked=0;w.x=m.x;w.y=m.y;walk(w,m.x+28,m.y,.25);m.help++;m.cd=20;fxRev(m,w);if(w.me&&wasOut)$("#ru").innerHTML="";return true}
+function fPick(open){F.pick=open}
+function fRev(j){F.pick=0;if(F.u[0].cd>0)return;if(F.guest)return uSend({t:"rev",i:F.ord[j]});if(revive(F.u[0],F.u[j]))toast("➕ Teammate revived!")}
 function hud(){const f=F,me=f.u[0],M=f.M,a=act(me),m=Math.max(0,Math.ceil(f.time)),esc=f.u.filter(u=>u.esc).length;
 const h=`<div class="hud"><div><b>⏱ ${Math.floor(m/60)}:${String(m%60).padStart(2,"0")}</b><br><span class="mut">Escaped ${esc}/5 · need 3</span></div><div><b>🧩 Clue meter</b>${hb(f.meter,100,"#ffd24a")}<span class="mut">${f.key?"🔑 Key generated":"Key at 100%"}</span></div></div><div style="margin:6px 0">${"❤️".repeat(Math.max(0,me.l))} ${me.out?"💀 Eliminated":me.esc?"✅ Escaped":me.rs?"⏳ Respawn in "+Math.ceil(me.rs)+"s":""} · ${FR[me.role].i} ${me.role}${me.role=="Chubby"?" 🍔×"+me.food:""}: ${me.cd>0?"cooldown "+Math.ceil(me.cd)+"s":"ready"} · Clues: ${me.cl.length}${me.code?" · 🔑 <b>"+f.kc+"</b>":""}</div><div class="msg">${f.cc&&f.cv==null?"📹 You’re in a Camera room. Open the cameras to watch the facility. ":""}${f.cv!=null?"📹 Watching "+CAMS[f.cv].n+". You can’t move while the cameras are open. ":""}${M.st>0?"⚡ Mr.Ath is stunned. ":""}${f.toast}</div>`;
 if(h!=f.hs){f.hs=h;$("#fh").innerHTML=h}
@@ -425,8 +428,8 @@ if(f.cc){if(f.cv==null)B.push(["fCam(0)","📹 Open cameras"]);else{CAMS.forEach
 if(me.hid)B.push(["fHide()","Leave locker"]);else if(LK.some(p=>Math.hypot(p[0]-me.x,p[1]-me.y)<30))B.push(["fHide()","🫥 Hide in locker"]);
 if(me.role=="Officer"&&me.cd<=0&&Math.hypot(M.x-me.x,M.y-me.y)<100)B.push(["fTaser()","⚡ Taser"]);
 if(me.role=="Chubby"&&me.food>0){B.push(["fEat()","🍔 Eat"]);B.push(["fFeed()","🍔 Feed teammate"])}
-if(me.role=="Medic"&&me.cd<=0&&f.u.some(u=>u.rs>0&&!u.out))B.push(["fRevive()","➕ Revive teammate"])}else if(me.esc||me.out){B.push(["fSpec(-1)","◀ Previous"]);B.push(["fSpec(1)","Next ▶"])}
-const bs=B.map(b=>`<button class="btn p" onclick="${f.guest&&!/fCam|fSpec|fExit/.test(b[0])?`uSend({t:'act',n:'${b[0].split("(")[0]}'})`:b[0]}">${b[1]}</button>`).join("");if(bs!=f.bs){f.bs=bs;$("#fb").innerHTML=bs}}
+if(me.role=="Medic"){if(me.cd>0)B.push(["fPick(0)","⏳ Revive ready in "+Math.ceil(me.cd)+"s"]);else if(!f.pick)B.push(["fPick(1)","➕ Revive teammate"]);else{const D0=fallen();D0.forEach(([w,j])=>B.push(["fRev("+j+")","➕ "+w.role+(w.out?" (eliminated)":" (respawning)")]));B.push(["fPick(0)",D0.length?"✖ Cancel":"✖ Nobody to revive"])}}}else if(me.esc||me.out){B.push(["fSpec(-1)","◀ Previous"]);B.push(["fSpec(1)","Next ▶"])}
+const bs=B.map(b=>`<button class="btn p" onclick="${f.guest&&!/fCam|fSpec|fExit|fPick|fRev\(/.test(b[0])?`uSend({t:'act',n:'${b[0].split("(")[0]}'})`:b[0]}">${b[1]}</button>`).join("");if(bs!=f.bs){f.bs=bs;$("#fb").innerHTML=bs}}
 const CVW=440,CVH=330,VIS=165,CAMS=[[277,300,"Cam 1"],[277,740,"Cam 2"],[610,241,"Cam 3"],[777,500,"Cam 4"],[1059,560,"Cam 5"],[621,360,"Cam 6"],[917,505,"Cam 7"],[917,690,"Cam 8"]].map(c=>({x:c[0],y:c[1],n:c[2]}));
 const RCOL={Officer:"#4f86ff",Techie:"#35c6d9",Athlete:"#3ddc84",Chubby:"#ff9a5b",Medic:"#ff6fa8"};
 function fCam(i){F.cv=i;sfx("cam")}
@@ -550,7 +553,7 @@ ids.forEach((id,i)=>f.u[i+1].h=+id);
 ids.forEach((id,i)=>uSend({t:"start",to:+id,you:i+1,u:f.u.map((u,j)=>({role:u.role,friend:j==0||u.h!=null}))}));
 NET.iv=setInterval(()=>{if(F!==f||f.over)return;uSend({t:"s",u:f.u.map(u=>FK.map(k=>u[k])),M:[f.M.x,f.M.y,f.M.st],c:f.cl.map(c=>c.t),g:[f.meter,f.key,f.kc,f.time]})},66)}
 function fHuman(u,dt){const f=F;if(u.rs>0||u.out||u.esc||u.hid)return;if(u.to)walk(u,u.to.x,u.to.y,dt);const c=f.cl.find(c=>!c.t&&Math.hypot(c.x-u.x,c.y-u.y)<18);if(c){c.t=true;u.asked=1;u.to=null;uSend({t:"ask",to:u.h})}}
-function fDo(u,n){const f=F,fn={fMachine,fCode,fHide,fTaser,fEat,fFeed,fRevive}[n];if(!act(u))return;if(n=="esc"){if(u.code&&inZ(u,"exit")){u.esc=true;fxEsc(u)}return}if(!fn||((n=="fMachine"||n=="fCode")&&!inZ(u,"gen"))||(n=="fCode"&&!f.key))return;
+function fDo(u,n){const f=F,fn={fMachine,fCode,fHide,fTaser,fEat,fFeed}[n];if(!act(u))return;if(n=="esc"){if(u.code&&inZ(u,"exit")){u.esc=true;fxEsc(u)}return}if(!fn||((n=="fMachine"||n=="fCode")&&!inZ(u,"gen"))||(n=="fCode"&&!f.key))return;
 const me=f.u[0],t=f.toast,tt=f.tt;f.toast="";f.u[0]=u;fn();f.u[0]=me;if(f.toast)uSend({t:"ft",to:u.h,a:f.toast});f.toast=t;f.tt=tt}
 function gTick(dt){const f=F,me=f.u[0];f.tt-=dt;if(f.tt<=0)f.toast="";f.cc=me.role=="Techie"&&act(me)&&inZ(me,"cam");if(!f.cc)f.cv=null;
 for(const u of f.u)if(u.tx!=null){const k=Math.min(1,dt*18);u.x+=(u.tx-u.x)*k;u.y+=(u.ty-u.y)*k}
@@ -558,11 +561,11 @@ let to=null;if(f.ptr.on&&act(me)&&!me.hid&&f.cv==null){to={x:f.cam.x+(f.ptr.fx-.
 if((f.last+=dt)>.06){f.last=0;uSend({t:"in",to})}}
 function fMsg(d){if(!NET)return;const f=F&&F.net&&!F.over?F:null;
 if(!NET.slot){if(d.t=="hi"){NET.pals[d.from]=d.r;uLobby();return}const u=f&&f.u.find(u=>u.h===d.from);if(!u)return;
-if(d.t=="in")u.to=d.to;if(d.t=="act")fDo(u,d.n);if(d.t=="ans"&&u.asked){u.asked=0;d.ok?u.ok++:u.bad++;u.cl.push({ok:d.ok})}return}
+if(d.t=="in")u.to=d.to;if(d.t=="act")fDo(u,d.n);if(d.t=="rev"&&u.role=="Medic"&&act(u)&&u.cd<=0&&revive(u,f.u[d.i]))uSend({t:"ft",to:u.h,a:"➕ Teammate revived!"});if(d.t=="ans"&&u.asked){u.asked=0;d.ok?u.ok++:u.bad++;u.cl.push({ok:d.ok})}return}
 if(d.t=="start"){modal("");facility0();const g=F;g.net=g.guest=1;g.last=0;g.ord=d.u.map((_,i)=>i).sort((a,b)=>(b==d.you)-(a==d.you));const base=g.u[0];g.u=g.ord.map(i=>({...base,...d.u[i],me:i==d.you,sp:FR[d.u[i].role].s,l:FR[d.u[i].role].l,cl:[]}));return}
 if(!f)return;
 if(d.t=="s"){const me=f.u[0],was={l:me.l,out:me.out};f.ord.forEach((i,j)=>{const u=f.u[j],v=Object.fromEntries(FK.map((k,n)=>[k,d.u[i][n]]));u.tx=v.x;u.ty=v.y;if(Math.hypot(u.x-v.x,u.y-v.y)<60){delete v.x;delete v.y}Object.assign(u,v)});
-[f.M.x,f.M.y,f.M.st]=d.M;d.c.forEach((t,i)=>f.cl[i].t=t);[f.meter,f.key,f.kc,f.time]=d.g;if(me.l<was.l){sfx("caught");toast("You were caught by Mr.Ath!")}if(me.out&&!was.out)escFx(true)}
+[f.M.x,f.M.y,f.M.st]=d.M;d.c.forEach((t,i)=>f.cl[i].t=t);[f.meter,f.key,f.kc,f.time]=d.g;if(me.l<was.l){sfx("caught");toast("You were caught by Mr.Ath!")}if(me.out&&!was.out)escFx(true);if(!me.out&&was.out)$("#ru").innerHTML=""}
 if(d.t=="ask")ask(f.sub,ok=>{uSend({t:"ans",ok});toast(ok?"✅ Clue solved. Take it to the R&D room.":"❌ Wrong, but carry the clue to the R&D room anyway.")},"Clue");
 if(d.t=="ft")toast(d.a);
 if(d.t=="end"){f.ord.forEach((i,j)=>Object.assign(f.u[j],d.st[i]));over()}}
