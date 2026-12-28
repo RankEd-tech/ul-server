@@ -50,6 +50,7 @@ async function userFor(req) {
 }
 
 app.set("trust proxy", 1);
+app.use("/api/firm/task", express.json({ limit: "600kb" }));
 app.use("/api", express.json({ limit: "50kb" }));
 const route = fn => (req, res) => fn(req, res, req.body || {}).catch(e => {
   console.error(e); res.status(500).json({ error: "Something went wrong. Please try again." });
@@ -197,11 +198,103 @@ social.on("connection", async socket => {
   tell();
 });
 
+// ---------- firms ----------
+const newCode = p => p + "-" + crypto.randomBytes(4).toString("hex").toUpperCase();
+const label = v => String(v || "").trim().slice(0, 40);
+const rows = async (sql, args) => (await db.query(sql, args)).rows;
+const member = async (u, firm) => (await rows("SELECT * FROM members WHERE username=$1 AND firm=$2", [u.username, Number(firm) || 0]))[0];
+const pingFirm = async firm => (await rows("SELECT username FROM members WHERE firm=$1", [firm])).forEach(r => social.to("u:" + r.username).emit("firm"));
+const TODAY = "(created AT TIME ZONE 'Asia/Singapore')::date = (now() AT TIME ZONE 'Asia/Singapore')::date";
+const addDept = (firm, name) => db.query("INSERT INTO depts (firm,name,code) VALUES ($1,$2,$3)", [firm, name, newCode("D")]);
+
+app.get("/api/firm", authed(async (u, res) => {
+  const teacher = u.role === "teacher";
+  const firms = await rows("SELECT f.*, m.dept FROM members m JOIN firms f ON f.id=m.firm WHERE m.username=$1 ORDER BY f.id", [u.username]);
+  const f = firms.find(x => x.id === Number(res.req.query.id)) || firms[0];
+  if (!f) return res.json({ firms: [], unread: 0 });
+  const depts = await rows("SELECT id,name,code FROM depts WHERE firm=$1 ORDER BY id", [f.id]);
+  const desks = await rows("SELECT m.dept, u.username, u.profile->>'av' AS av FROM members m JOIN users u USING (username) WHERE m.firm=$1 AND m.dept IS NOT NULL ORDER BY u.username", [f.id]);
+  const tasks = await rows(`SELECT t.id,t.dept,t.author,t.question,t.image IS NOT NULL AS pic,a.answer FROM tasks t
+    LEFT JOIN answers a ON a.task=t.id AND a.username=$2
+    WHERE t.firm=$1 AND ($3 OR t.dept IS NULL OR t.dept=$4) ORDER BY t.id DESC LIMIT 40`, [f.id, u.username, teacher, f.dept]);
+  if (teacher) {
+    const all = await rows("SELECT a.task,a.username,a.answer FROM answers a JOIN tasks t ON t.id=a.task WHERE t.firm=$1", [f.id]);
+    tasks.forEach(t => t.answers = all.filter(a => a.task === t.id));
+  }
+  const used = (await rows(`SELECT count(*)::int AS n FROM tasks WHERE firm=$1 AND author=$2 AND ${TODAY}`, [f.id, u.username]))[0].n;
+  res.json({
+    firms: firms.map(x => ({ id: x.id, name: x.name })), id: f.id, name: f.name, dept: f.dept,
+    code: teacher ? f.code : undefined, left: 3 - used, tasks,
+    unread: teacher ? 0 : tasks.filter(t => t.answer === null).length,
+    depts: depts.map(d => ({ id: d.id, name: d.name, code: teacher ? d.code : undefined,
+      desks: desks.filter(x => x.dept === d.id).map(x => ({ username: x.username, av: /^[^<>"'&]{1,8}$/.test(x.av) ? x.av : "🙁" })) }))
+  });
+}));
+app.post("/api/firm/create", authed(async (u, res, b) => {
+  const name = label(b.name), list = (Array.isArray(b.depts) ? b.depts : []).map(label).filter(Boolean);
+  if (u.role !== "teacher") return fail(res, "Only teachers can create a Firm.", 403);
+  if (!name || !list.length) return fail(res, "Name your Firm and at least one Department.");
+  if (list.length > 50 || limited("firm:" + u.username, 10, 3600000)) return fail(res, "That is too many. Try fewer, or wait a while.");
+  const id = (await rows("INSERT INTO firms (name,code) VALUES ($1,$2) RETURNING id", [name, newCode("F")]))[0].id;
+  for (const d of list) await addDept(id, d);
+  await db.query("INSERT INTO members (username,firm) VALUES ($1,$2)", [u.username, id]);
+  res.json({ id });
+}));
+app.post("/api/firm/dept", authed(async (u, res, b) => {
+  const name = label(b.name);
+  if (u.role !== "teacher" || !name || !await member(u, b.firm)) return fail(res, "Could not add that Department.");
+  await addDept(Number(b.firm), name); pingFirm(Number(b.firm));
+  res.json({ id: Number(b.firm) });
+}));
+app.post("/api/firm/join", authed(async (u, res, b) => {
+  const code = String(b.code || "").trim().toUpperCase(), teacher = u.role === "teacher";
+  if (limited("join:" + u.username, 10, 900000)) return fail(res, "Too many tries. Wait 15 minutes.", 429);
+  const hit = (await rows(teacher ? "SELECT id AS firm, NULL AS dept FROM firms WHERE code=$1" : "SELECT firm, id AS dept FROM depts WHERE code=$1", [code]))[0];
+  if (!hit) return fail(res, teacher ? "No Firm has that code." : "No Department has that code.");
+  // a student has one desk, so joining again moves it
+  if (!teacher) await db.query("DELETE FROM members WHERE username=$1", [u.username]);
+  await db.query("INSERT INTO members (username,firm,dept) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [u.username, hit.firm, hit.dept]);
+  pingFirm(hit.firm);
+  res.json({ id: hit.firm });
+}));
+app.post("/api/firm/task", authed(async (u, res, b) => {
+  const firm = Number(b.firm), dept = Number(b.dept) || null;
+  const question = String(b.question || "").trim().slice(0, 1000), image = String(b.image || "") || null;
+  if (u.role !== "teacher" || !await member(u, firm)) return fail(res, "You are not a teacher in this Firm.", 403);
+  if (!question && !image) return fail(res, "Write a question or add an image.");
+  if (image && (image.length > 500000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image))) return fail(res, "That image is too large or not supported.");
+  if (dept && !(await rows("SELECT 1 FROM depts WHERE id=$1 AND firm=$2", [dept, firm])).length) return fail(res, "No such Department.");
+  const made = await db.query(`INSERT INTO tasks (firm,dept,author,question,image) SELECT $1::int,$2::int,$3::text,$4::text,$5::text
+    WHERE (SELECT count(*) FROM tasks WHERE firm=$1 AND author=$3 AND ${TODAY}) < 3`, [firm, dept, u.username, question, image]);
+  if (!made.rowCount) return fail(res, "You have given 3 tasks today. Try again tomorrow.", 429);
+  pingFirm(firm);
+  res.json({ id: firm });
+}));
+const taskFor = async (u, id) => (await rows(`SELECT t.* FROM tasks t JOIN members m ON m.firm=t.firm AND m.username=$1
+  WHERE t.id=$2 AND ($3 OR t.dept IS NULL OR t.dept=m.dept)`, [u.username, Number(id) || 0, u.role === "teacher"]))[0];
+app.get("/api/firm/image/:id", authed(async (u, res) => {
+  const t = await taskFor(u, res.req.params.id);
+  if (!t) return fail(res, "Task not found.", 404);
+  res.json({ image: t.image });
+}));
+app.post("/api/firm/answer", authed(async (u, res, b) => {
+  const t = await taskFor(u, b.task), answer = String(b.answer || "").trim().slice(0, 2000);
+  if (u.role !== "student" || !t || !answer) return fail(res, "Write an answer first.");
+  await db.query("INSERT INTO answers (task,username,answer) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [t.id, u.username, answer]);
+  pingFirm(t.firm);
+  res.json({ id: t.firm });
+}));
+
 const tables = `
 CREATE TABLE IF NOT EXISTS users (username text PRIMARY KEY, email text UNIQUE NOT NULL, pw text NOT NULL, role text NOT NULL, profile jsonb);
 CREATE TABLE IF NOT EXISTS pending (email text PRIMARY KEY, username text, pw text, role text, code text, expires timestamptz, sent timestamptz, attempts int);
 CREATE TABLE IF NOT EXISTS sessions (token text PRIMARY KEY, username text REFERENCES users ON DELETE CASCADE, expires timestamptz);
-CREATE TABLE IF NOT EXISTS friends (a text REFERENCES users ON DELETE CASCADE, b text REFERENCES users ON DELETE CASCADE, ok boolean NOT NULL DEFAULT false, PRIMARY KEY (a,b));`;
+CREATE TABLE IF NOT EXISTS friends (a text REFERENCES users ON DELETE CASCADE, b text REFERENCES users ON DELETE CASCADE, ok boolean NOT NULL DEFAULT false, PRIMARY KEY (a,b));
+CREATE TABLE IF NOT EXISTS firms (id serial PRIMARY KEY, name text, code text UNIQUE);
+CREATE TABLE IF NOT EXISTS depts (id serial PRIMARY KEY, firm int REFERENCES firms ON DELETE CASCADE, name text, code text UNIQUE);
+CREATE TABLE IF NOT EXISTS members (username text REFERENCES users ON DELETE CASCADE, firm int REFERENCES firms ON DELETE CASCADE, dept int REFERENCES depts ON DELETE CASCADE, PRIMARY KEY (username,firm));
+CREATE TABLE IF NOT EXISTS tasks (id serial PRIMARY KEY, firm int REFERENCES firms ON DELETE CASCADE, dept int REFERENCES depts ON DELETE CASCADE, author text, question text, image text, created timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS answers (task int REFERENCES tasks ON DELETE CASCADE, username text REFERENCES users ON DELETE CASCADE, answer text, PRIMARY KEY (task,username));`;
 // ---------- online play (unchanged) ----------
 const rooms = new Map(); // code -> Map(socket id -> slot)
 io.on("connection", socket => {
