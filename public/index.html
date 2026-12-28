@@ -286,7 +286,7 @@ let SOC=null,FL={friends:[],incoming:[]};
 const okName=n=>/^[a-z0-9_]{3,20}$/.test(n),MODE={ul:"Undercover Linguists",con:"Conquest",fac:"Facility escape"};
 function withIo(go){if(window.io)return go();const t=document.createElement("script");t.src="/socket.io/socket.io.js";t.onload=go;t.onerror=()=>note("Online play only works from your Render link.");document.head.appendChild(t)}
 function socialOn(){socialOff();if(!token)return;const st=U()?.role=="student";loadFirm();withIo(()=>{if(SOC||!token)return;SOC=io("/social",{auth:{token}});SOC.on("connect",loadFirm);SOC.on("firm",loadFirm);if(st){SOC.on("connect",loadFriends);SOC.on("friends",loadFriends);SOC.on("invite",showInvite)}})}
-function socialOff(){FERR="";OFM=null;FID=0;OFLOOR=null;FIMG="";ODRAFT={};if(SOC){SOC.disconnect();SOC=null}FL={friends:[],incoming:[]};$("#inv")?.remove()}
+function socialOff(){QS=null;QAT=0;QFIRM=0;QERR="";FERR="";OFM=null;FID=0;OFLOOR=null;FIMG="";ODRAFT={};if(SOC){SOC.disconnect();SOC=null}FL={friends:[],incoming:[]};$("#inv")?.remove()}
 async function loadFriends(){try{FL=await api("friends")}catch(e){return}if(!D.me)return;U().friends=FL.friends.map(f=>f.username);save();document.querySelectorAll(".lboard").forEach(e=>e.innerHTML=lbRows());const el=$("#fl");if(el)el.innerHTML=friendsH();if($(".lob"))uLobby()}
 const frRow=(f,btn)=>`<div class="fr">${ic(f.av,1.4)}<span>${f.username}<br><small class="mut">${f.online?"🟢 Online":"Offline"} · ${R[rk(f.xp)][0]}</small></span>${btn}</div>`;
 function friendsH(){return(FL.incoming.length?`<div class="card"><h3>Friend requests</h3>${FL.incoming.map(n=>`<div class="fr"><span>${n}</span><button class="btn p" onclick="answerF('${n}',1)">Accept</button><button class="btn" onclick="answerF('${n}',0)">Decline</button></div>`).join("")}</div>`:"")+`<div class="card"><h3>Friends</h3>${FL.friends.map(f=>frRow(f,`<button class="btn" onclick="confirmF(this,'${f.username}')">Remove</button>`)).join("")||`<p class="mut">No friends yet. Send a request using their username.</p>`}</div>`}
@@ -816,7 +816,7 @@ document.addEventListener("input",e=>{if(e.target.id?.startsWith("f_"))ODRAFT[e.
 const baseRender=render;render=function(){baseRender();for(const k in ODRAFT){const e=document.getElementById(k);if(e)e.value=ODRAFT[k]}};
 let FERR="",FBUSY=0,ARR=1;
 function goFloor(id){if(id==OFLOOR)return;OFLOOR=id;ARR=1;sfx("beep");render()}
-async function loadFirm(){if(!token)return;FERR="";FBUSY++;const me=D.me;try{const n=await api("firm?id="+FID);if(me!=D.me)return;const same=JSON.stringify(n)==JSON.stringify(OFM);OFM=n;FID=n.id||0;if(!same)render()}catch(e){FERR=e.message||"Could not load your Firm.";if(V=="firm")render()}finally{FBUSY--}}
+async function loadFirm(){if(!token)return;QAT=0;if(V=="quests")loadQuests();FERR="";FBUSY++;const me=D.me;try{const n=await api("firm?id="+FID);if(me!=D.me)return;const same=JSON.stringify(n)==JSON.stringify(OFM);OFM=n;FID=n.id||0;if(!same&&!$(".gm"))render()}catch(e){FERR=e.message||"Could not load your Firm.";if(V=="firm")render()}finally{FBUSY--}}
 async function firmPost(path,body,drop){try{const r=await api("firm/"+path,body);FID=r.id;drop.forEach(k=>delete ODRAFT[k]);drop.forEach(k=>{const e=document.getElementById(k);if(e)e.value=""});if(path=="task")FIMG="";modal("");sfx("ok");await loadFirm();render()}catch(e){note(e.message)}}
 const fv=id=>document.getElementById(id)?.value||"";
 const inp=(id,ph)=>`<input id="${id}" placeholder="${ph}" aria-label="${ph}">`;
@@ -851,6 +851,23 @@ const oldSet=VW.set;VW.set=VW.Tset=()=>oldSet.call(VW)+(token?accountCard():"");
 let ACC=null;
 function accountCard(){if(ACC?.username!=D.me){const me=D.me;ACC={username:me};api("me").then(a=>{if(me==D.me){ACC=a;if(V=="set")render()}}).catch(()=>{ACC=null})}
 return`<div class="card"><h3>Your account</h3><p>Username: <b>${ohtml(D.me)}</b></p><p>Email: <b>${ohtml(ACC.email||"Loading…")}</b></p><p>Account type: <b>${U().role=="teacher"?"Teacher":"Student"}</b></p><p>Password: <b>••••••••</b><br><small class="mut">For your safety, your password can’t be shown. You can set a new one.</small></p><button class="btn" onclick="pwOpen()">Change password</button></div>`}
+
+// ---------- firm quests ----------
+const GAMES={conq:"⚔️ M-ConQuer",math:"🏫 Mr.Ath’s Facility",ul:"🕵️ Undercover Linguists"};
+let QS=null,QAT=0,QFIRM=0,QERR="";
+async function loadQuests(){if(!token)return;const me=D.me;QAT=Date.now();try{const n=await api("quests?firm="+QFIRM);if(me!=D.me)return;const same=JSON.stringify(n)==JSON.stringify(QS)&&!QERR;QS=n;QERR="";if(!same&&V=="quests"&&!$(".gm"))render()}catch(e){const was=QERR;QERR=e.message;if(!was&&V=="quests"&&!$(".gm"))render()}}
+function questList(t){if(Date.now()-QAT>10000)setTimeout(loadQuests);if(QERR)return`<p class="bad">${ohtml(QERR)}</p>`;if(!QS)return`<p class="mut">Loading quests…</p>`;
+return QS.list.map(q=>{const p=Math.min(q.minutes,Math.floor(q.seconds/60)),id="f"+q.id,xp=q.period=="weekly"?50:15;
+return`<p><b>${q.period=="weekly"?"Weekly":"Daily"}:</b> play ${GAMES[q.mode]} for ${q.minutes} min<br><span class="mut">From ${ohtml(q.author)}</span>${t?`<br>${q.done} of ${QS.total} students finished <button class="btn" onclick="questPost('quests/delete',{id:${q.id}})">Remove</button>`:`<span class="bar" style="display:block"><i style="width:${p/q.minutes*100}%"></i></span><span class="mut">${p}/${q.minutes} min · +${xp} XP</span> ${U().cl[id]?'<span class="ok">Claimed</span>':p>=q.minutes?`<button class="btn p" onclick="claim('${id}',${xp})">Claim</button>`:""}`}</p>`}).join("")||`<p class="mut">No active Firm quests.</p>`}
+async function questPost(path,body){try{await api(path,body);sfx("ok");await loadQuests()}catch(e){note(e.message)}}
+function teacherQuests(){if(!token)return`<div class="card">Log in to an online account to give quests.</div>`;const body=questList(true);if(!QS||QERR)return`<div class="card">${body}</div>`;
+if(!QS.firms.length)return`<div class="card">Create or join a Firm first, then you can give quests here.</div>`;
+return`<div class="card"><h3>Give a quest</h3><select id="f_qfirm" aria-label="Firm" onchange="QFIRM=+this.value;delete ODRAFT.f_qfirm;loadQuests()">${QS.firms.map(x=>`<option value="${x.id}" ${x.id==QS.firm?"selected":""}>${ohtml(x.name)}</option>`).join("")}</select><select id="f_qper" aria-label="Daily or weekly"><option value="daily">Daily (ends at midnight)</option><option value="weekly">Weekly (lasts 7 days)</option></select><select id="f_qmode" aria-label="Game">${Object.entries(GAMES).map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</select><input id="f_qmin" type="number" min="1" max="300" placeholder="Minutes to play" aria-label="Minutes to play"><button class="btn p" onclick="questPost('quests',{firm:QS.firm,period:fv('f_qper'),mode:fv('f_qmode'),minutes:+fv('f_qmin')})">Give to all students</button></div><div class="card"><h3>Active quests</h3>${body}</div>`}
+const oldQuests=VW.quests;VW.quests=()=>oldQuests.call(VW)+(token?`<div class="card"><h3>🏢 Firm quests</h3>${questList(false)}</div>`:"");VW.Tquests=teacherQuests;
+// count only time spent inside a live match, with the tab open and recent input
+let TOUCH=Date.now();["pointerdown","keydown","pointermove","touchstart"].forEach(n=>document.addEventListener(n,()=>TOUCH=Date.now(),{capture:true,passive:true}));
+function liveMode(){if(!$(".gm"))return null;if($("#fc"))return F&&!F.over?"math":null;if($("#ut"))return Z&&!Z.over?"ul":null;return G&&!G.done?"conq":null}
+setInterval(()=>{const mode=liveMode();if(mode&&token&&!document.hidden&&Date.now()-TOUCH<60000&&U()?.role=="student")api("quests/tick",{mode}).catch(()=>{})},15000);
 
 render();loading("Welcome to RankEd","Motivating students for better school life.",null,1700);
 
