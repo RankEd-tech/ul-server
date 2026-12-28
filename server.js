@@ -317,6 +317,50 @@ app.post("/api/password/finish", route(async (req, res, b) => {
   res.json(await newSession(u));
 }));
 
+// ---------- firm quests ----------
+const MODES = ["conq", "math", "ul"], lastTick = new Map();
+app.get("/api/quests", authed(async (u, res) => {
+  const firms = await rows("SELECT f.id,f.name FROM members m JOIN firms f ON f.id=m.firm WHERE m.username=$1 ORDER BY f.id", [u.username]);
+  const f = firms.find(x => x.id === Number(res.req.query.firm)) || firms[0];
+  if (!f) return res.json({ firms: [], list: [] });
+  const list = await rows(`SELECT q.id,q.period,q.mode,q.minutes,q.author,
+    COALESCE((SELECT seconds FROM quest_time WHERE quest=q.id AND username=$2),0) AS seconds,
+    (SELECT count(*)::int FROM quest_time t JOIN members m ON m.username=t.username AND m.firm=q.firm WHERE t.quest=q.id AND t.seconds>=q.minutes*60) AS done
+    FROM quests q WHERE q.firm=$1 AND q.expires>now() ORDER BY q.id DESC`, [f.id, u.username]);
+  const total = (await rows("SELECT count(*)::int AS n FROM members WHERE firm=$1 AND dept IS NOT NULL", [f.id]))[0].n;
+  res.json({ firms, firm: f.id, total, list });
+}));
+app.post("/api/quests", authed(async (u, res, b) => {
+  const firm = Number(b.firm), minutes = Number(b.minutes), weekly = b.period === "weekly";
+  if (u.role !== "teacher" || !await member(u, firm)) return fail(res, "You are not a teacher in this Firm.", 403);
+  if (!MODES.includes(b.mode) || !Number.isInteger(minutes) || minutes < 1 || minutes > 300) return fail(res, "Choose a game and 1–300 minutes.");
+  if ((await rows("SELECT count(*)::int AS n FROM quests WHERE firm=$1 AND expires>now()", [firm]))[0].n >= 10) return fail(res, "This Firm already has 10 active quests.");
+  const end = weekly ? "now() + interval '7 days'"
+    : "(date_trunc('day', now() AT TIME ZONE 'Asia/Singapore') + interval '1 day') AT TIME ZONE 'Asia/Singapore'";
+  await db.query(`INSERT INTO quests (firm,author,period,mode,minutes,expires) VALUES ($1,$2,$3,$4,$5,${end})`, [firm, u.username, weekly ? "weekly" : "daily", b.mode, minutes]);
+  pingFirm(firm);
+  res.json({ ok: true });
+}));
+app.post("/api/quests/delete", authed(async (u, res, b) => {
+  const q = (await rows("SELECT firm FROM quests WHERE id=$1", [Number(b.id) || 0]))[0];
+  if (!q || u.role !== "teacher" || !await member(u, q.firm)) return fail(res, "Could not remove that quest.", 403);
+  await db.query("DELETE FROM quests WHERE id=$1", [Number(b.id)]);
+  pingFirm(q.firm);
+  res.json({ ok: true });
+}));
+app.post("/api/quests/tick", authed(async (u, res, b) => {
+  if (u.role !== "student" || !MODES.includes(b.mode)) return res.json({ ok: false });
+  // the server decides how much time counts, so extra requests add nothing
+  const now = Date.now(), add = Math.min(15, Math.round((now - (lastTick.get(u.username) || now - 15000)) / 1000));
+  if (add > 0) {
+    lastTick.set(u.username, now);
+    await db.query(`INSERT INTO quest_time (quest,username,seconds) SELECT q.id,$1::text,$2::int FROM quests q
+      JOIN members m ON m.firm=q.firm AND m.username=$1 WHERE q.mode=$3 AND q.expires>now()
+      ON CONFLICT (quest,username) DO UPDATE SET seconds=quest_time.seconds+$2::int`, [u.username, add, b.mode]);
+  }
+  res.json({ ok: true });
+}));
+
 const tables = `
 CREATE TABLE IF NOT EXISTS users (username text PRIMARY KEY, email text UNIQUE NOT NULL, pw text NOT NULL, role text NOT NULL, profile jsonb);
 CREATE TABLE IF NOT EXISTS pending (email text PRIMARY KEY, username text, pw text, role text, code text, expires timestamptz, sent timestamptz, attempts int);
@@ -327,7 +371,9 @@ CREATE TABLE IF NOT EXISTS depts (id serial PRIMARY KEY, firm int REFERENCES fir
 CREATE TABLE IF NOT EXISTS members (username text REFERENCES users ON DELETE CASCADE, firm int REFERENCES firms ON DELETE CASCADE, dept int REFERENCES depts ON DELETE CASCADE, PRIMARY KEY (username,firm));
 CREATE TABLE IF NOT EXISTS tasks (id serial PRIMARY KEY, firm int REFERENCES firms ON DELETE CASCADE, dept int REFERENCES depts ON DELETE CASCADE, author text, question text, image text, created timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS answers (task int REFERENCES tasks ON DELETE CASCADE, username text REFERENCES users ON DELETE CASCADE, answer text, PRIMARY KEY (task,username));
-CREATE TABLE IF NOT EXISTS resets (username text PRIMARY KEY REFERENCES users ON DELETE CASCADE, code text, expires timestamptz, sent timestamptz, attempts int);`;
+CREATE TABLE IF NOT EXISTS resets (username text PRIMARY KEY REFERENCES users ON DELETE CASCADE, code text, expires timestamptz, sent timestamptz, attempts int);
+CREATE TABLE IF NOT EXISTS quests (id serial PRIMARY KEY, firm int REFERENCES firms ON DELETE CASCADE, author text, period text, mode text, minutes int, expires timestamptz);
+CREATE TABLE IF NOT EXISTS quest_time (quest int REFERENCES quests ON DELETE CASCADE, username text REFERENCES users ON DELETE CASCADE, seconds int, PRIMARY KEY (quest,username));`;
 // ---------- online play (unchanged) ----------
 const rooms = new Map(); // code -> Map(socket id -> slot)
 io.on("connection", socket => {
