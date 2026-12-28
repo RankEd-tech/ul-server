@@ -112,7 +112,7 @@ app.post("/api/login", route(async (req, res, b) => {
 app.get("/api/me", route(async (req, res) => {
   const u = await userFor(req);
   if (!u) return fail(res, "Please log in again.", 401);
-  res.json({ username: u.username, role: u.role, profile: u.profile });
+  res.json({ username: u.username, email: u.email, role: u.role, profile: u.profile });
 }));
 app.put("/api/profile", route(async (req, res, b) => {
   const u = await userFor(req);
@@ -285,6 +285,38 @@ app.post("/api/firm/answer", authed(async (u, res, b) => {
   res.json({ id: t.firm });
 }));
 
+// ---------- password change by emailed code ----------
+app.post("/api/password/start", route(async (req, res, b) => {
+  const id = String(b.id || "").trim().toLowerCase();
+  if (!id) return fail(res, "Enter your username or email.");
+  if (limited("pwip:" + req.ip, 30, 3600000)) return fail(res, "Too many codes requested. Try again later.", 429);
+  const u = (await db.query("SELECT username,email FROM users WHERE username=$1 OR email=$1", [id])).rows[0];
+  // same reply whether or not the account exists
+  if (u && !limited("pw:" + u.username, 5, 3600000)) {
+    const code = String(crypto.randomInt(100000, 1000000));
+    const saved = await db.query(`INSERT INTO resets (username,code,expires,sent,attempts) VALUES ($1,$2,now()+interval '10 minutes',now(),0)
+      ON CONFLICT (username) DO UPDATE SET code=$2,expires=now()+interval '10 minutes',sent=now(),attempts=0
+      WHERE resets.sent < now()-interval '60 seconds'`, [u.username, sha(code)]);
+    if (saved.rowCount) sendCode(u.email, code).catch(e => console.error(e.message));
+  }
+  res.json({ ok: true });
+}));
+app.post("/api/password/finish", route(async (req, res, b) => {
+  const id = String(b.id || "").trim().toLowerCase(), password = String(b.password || "");
+  if (password.length < 8 || password.length > 100) return fail(res, "Password must be 8–100 characters.");
+  const r = await db.query(`UPDATE resets SET attempts=attempts+1 WHERE username=(SELECT username FROM users WHERE username=$1 OR email=$1)
+    AND attempts<5 AND expires>now() RETURNING *`, [id]);
+  const p = r.rows[0];
+  if (!p || p.code !== sha(String(b.code || "").trim())) return fail(res, "That code is wrong or has expired.");
+  const used = await db.query("DELETE FROM resets WHERE username=$1 AND code=$2", [p.username, p.code]);
+  if (!used.rowCount) return fail(res, "That code has already been used.");
+  const u = (await db.query("UPDATE users SET pw=$1 WHERE username=$2 RETURNING *", [await hashPw(password), p.username])).rows[0];
+  // sign out every other device
+  await db.query("DELETE FROM sessions WHERE username=$1", [u.username]);
+  social.in("u:" + u.username).disconnectSockets();
+  res.json(await newSession(u));
+}));
+
 const tables = `
 CREATE TABLE IF NOT EXISTS users (username text PRIMARY KEY, email text UNIQUE NOT NULL, pw text NOT NULL, role text NOT NULL, profile jsonb);
 CREATE TABLE IF NOT EXISTS pending (email text PRIMARY KEY, username text, pw text, role text, code text, expires timestamptz, sent timestamptz, attempts int);
@@ -294,7 +326,8 @@ CREATE TABLE IF NOT EXISTS firms (id serial PRIMARY KEY, name text, code text UN
 CREATE TABLE IF NOT EXISTS depts (id serial PRIMARY KEY, firm int REFERENCES firms ON DELETE CASCADE, name text, code text UNIQUE);
 CREATE TABLE IF NOT EXISTS members (username text REFERENCES users ON DELETE CASCADE, firm int REFERENCES firms ON DELETE CASCADE, dept int REFERENCES depts ON DELETE CASCADE, PRIMARY KEY (username,firm));
 CREATE TABLE IF NOT EXISTS tasks (id serial PRIMARY KEY, firm int REFERENCES firms ON DELETE CASCADE, dept int REFERENCES depts ON DELETE CASCADE, author text, question text, image text, created timestamptz DEFAULT now());
-CREATE TABLE IF NOT EXISTS answers (task int REFERENCES tasks ON DELETE CASCADE, username text REFERENCES users ON DELETE CASCADE, answer text, PRIMARY KEY (task,username));`;
+CREATE TABLE IF NOT EXISTS answers (task int REFERENCES tasks ON DELETE CASCADE, username text REFERENCES users ON DELETE CASCADE, answer text, PRIMARY KEY (task,username));
+CREATE TABLE IF NOT EXISTS resets (username text PRIMARY KEY REFERENCES users ON DELETE CASCADE, code text, expires timestamptz, sent timestamptz, attempts int);`;
 // ---------- online play (unchanged) ----------
 const rooms = new Map(); // code -> Map(socket id -> slot)
 io.on("connection", socket => {
