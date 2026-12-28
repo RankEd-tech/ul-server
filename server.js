@@ -361,6 +361,30 @@ app.post("/api/quests/tick", authed(async (u, res, b) => {
   res.json({ ok: true });
 }));
 
+// ---------- direct messages (friends only) ----------
+const areFriends = async (a, b) => (await friendsOf(a)).some(r => r.ok && r.username === b);
+app.get("/api/dm/unread", authed(async (u, res) => {
+  const list = await rows(`SELECT m.sender, count(*)::int AS n FROM messages m JOIN friends f ON f.ok AND ((f.a=m.sender AND f.b=m.recipient) OR (f.b=m.sender AND f.a=m.recipient))
+    WHERE m.recipient=$1 AND NOT m.seen GROUP BY m.sender`, [u.username]);
+  res.json({ unread: Object.fromEntries(list.map(r => [r.sender, r.n])) });
+}));
+app.get("/api/dm/with/:name", authed(async (u, res) => {
+  const name = clean(res.req.params.name);
+  if (!await areFriends(u.username, name)) return fail(res, "You can only message friends.", 403);
+  await db.query("UPDATE messages SET seen=true WHERE sender=$1 AND recipient=$2", [name, u.username]);
+  const list = await rows("SELECT sender,body FROM messages WHERE (sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1) ORDER BY id DESC LIMIT 50", [u.username, name]);
+  res.json({ list: list.reverse() });
+}));
+app.post("/api/dm", authed(async (u, res, b) => {
+  const to = clean(b.to), body = String(b.text || "").trim().slice(0, 300);
+  if (!body) return fail(res, "Write a message first.");
+  if (limited("dm:" + u.username, 20, 30000)) return fail(res, "Slow down a little.", 429);
+  if (!await areFriends(u.username, to)) return fail(res, "You can only message friends.", 403);
+  await db.query("INSERT INTO messages (sender,recipient,body) VALUES ($1,$2,$3)", [u.username, to, body]);
+  social.to("u:" + to).to("u:" + u.username).emit("dm", { from: u.username, to });
+  res.json({ ok: true });
+}));
+
 const tables = `
 CREATE TABLE IF NOT EXISTS users (username text PRIMARY KEY, email text UNIQUE NOT NULL, pw text NOT NULL, role text NOT NULL, profile jsonb);
 CREATE TABLE IF NOT EXISTS pending (email text PRIMARY KEY, username text, pw text, role text, code text, expires timestamptz, sent timestamptz, attempts int);
@@ -373,7 +397,8 @@ CREATE TABLE IF NOT EXISTS tasks (id serial PRIMARY KEY, firm int REFERENCES fir
 CREATE TABLE IF NOT EXISTS answers (task int REFERENCES tasks ON DELETE CASCADE, username text REFERENCES users ON DELETE CASCADE, answer text, PRIMARY KEY (task,username));
 CREATE TABLE IF NOT EXISTS resets (username text PRIMARY KEY REFERENCES users ON DELETE CASCADE, code text, expires timestamptz, sent timestamptz, attempts int);
 CREATE TABLE IF NOT EXISTS quests (id serial PRIMARY KEY, firm int REFERENCES firms ON DELETE CASCADE, author text, period text, mode text, minutes int, expires timestamptz);
-CREATE TABLE IF NOT EXISTS quest_time (quest int REFERENCES quests ON DELETE CASCADE, username text REFERENCES users ON DELETE CASCADE, seconds int, PRIMARY KEY (quest,username));`;
+CREATE TABLE IF NOT EXISTS quest_time (quest int REFERENCES quests ON DELETE CASCADE, username text REFERENCES users ON DELETE CASCADE, seconds int, PRIMARY KEY (quest,username));
+CREATE TABLE IF NOT EXISTS messages (id serial PRIMARY KEY, sender text REFERENCES users ON DELETE CASCADE, recipient text REFERENCES users ON DELETE CASCADE, body text, seen boolean NOT NULL DEFAULT false);`;
 // ---------- online play (unchanged) ----------
 const rooms = new Map(); // code -> Map(socket id -> slot)
 io.on("connection", socket => {
@@ -390,6 +415,15 @@ io.on("connection", socket => {
   });
   socket.on("msg", d => {
     if (code && d && typeof d === "object") socket.to(code).emit("msg", { ...d, from: rooms.get(code).get(socket.id) });
+  });
+  // live chat in an online room: the name comes from the login, never from the message
+  socket.on("chat", async d => {
+    try {
+      const text = String(d?.text || "").trim().slice(0, 200);
+      if (!code || !text) return;
+      const s = (await db.query("SELECT username FROM sessions WHERE token=$1 AND expires>now()", [sha(String(d.token || ""))])).rows[0];
+      if (s && !limited("chat:" + s.username, 8, 10000)) io.to(code).emit("chat", { from: s.username, text });
+    } catch (e) { console.error(e.message); }
   });
   socket.on("disconnect", () => {
     const room = rooms.get(code); if (!room) return;
