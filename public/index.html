@@ -122,7 +122,7 @@ nav button.playtab.on{background:linear-gradient(135deg,#ffe27a,#ff9f55);outline
 .eo{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}#rkpet[data-s=love] svg{animation:waddle .35s infinite}
 #rkpet span{position:absolute;top:-14px;left:30px;display:none;font-weight:700;color:#fff;text-shadow:0 0 4px #000;pointer-events:none;animation:rise 1.4s infinite}#rkpet[data-s=sleep] .zz,#rkpet[data-s=love] .hearts{display:block}@keyframes rise{from{transform:translateY(6px);opacity:.3}to{transform:translateY(-12px);opacity:1}}
 #c_ch{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 8px 0}#c_ch button{font:inherit;font-size:.85rem;color:#fff;background:#2a3170;border:2px solid #0000;border-radius:99px;padding:2px 12px;cursor:pointer}#c_ch button.on{border-color:#ffd24a}#c_ch button:disabled{opacity:.4;cursor:default}#c_ch small{width:100%;opacity:.7}
-#c_log p.team{background:#1f6b4a}#c_log p.party{background:#8a3f7a}
+#c_log p.ch-team{background:#1f6b4a}#c_log p.ch-party{background:#8a3f7a}
 html,body{overflow-x:hidden;overflow-x:clip}
 #c_log p{white-space:pre-wrap}
 </style></head><body><div id="bgl" aria-hidden="true"></div><div class="wrap" id="app"></div><div id="m"></div><div id="ld"></div><button id="sm" class="sm" onclick="sndToggle()" aria-label="Sound on or off">🔊</button><div id="tk" aria-live="polite"></div><div id="ru"></div><svg id="fx" aria-hidden="true" width="100%" height="100%" style="position:fixed;inset:0;pointer-events:none;z-index:15"></svg>
@@ -626,16 +626,16 @@ function fHuman(u,dt){const f=F;if(u.rs>0||u.out||u.esc||u.hid)return;if(u.to)wa
 function fDo(u,n){const f=F,fn={fMachine,fCode,fHide,fTaser,fEat,fFeed}[n];if(!act(u))return;if(n=="esc"){if(u.code&&inZ(u,"exit")){u.esc=true;fxEsc(u)}return}if(!fn||((n=="fMachine"||n=="fCode")&&!inZ(u,"gen"))||(n=="fCode"&&!f.key))return;
 const me=f.u[0],t=f.toast,tt=f.tt;f.toast="";f.u[0]=u;fn();f.u[0]=me;if(f.toast)uSend({t:"ft",to:u.h,a:f.toast});f.toast=t;f.tt=tt}
 function gTick(dt){const f=F,me=f.u[0];f.tt-=dt;if(f.tt<=0)f.toast="";f.cc=me.role=="Techie"&&act(me)&&inZ(me,"cam");if(!f.cc)f.cv=null;
-for(const u of f.u)if(u.tx!=null){const own=u==me;if(own&&performance.now()-(f.moved||0)<300)continue;const k=Math.min(1,dt*(own?5:18));u.x+=(u.tx-u.x)*k;u.y+=(u.ty-u.y)*k}
+for(const u of f.u)if(u.tx!=null){if(u==me)continue;const k=Math.min(1,dt*18);u.x+=(u.tx-u.x)*k;u.y+=(u.ty-u.y)*k}
 let to=null;if(f.ptr.on&&act(me)&&!me.hid&&f.cv==null){to={x:f.cam.x+(f.ptr.fx-.5)*CVW,y:f.cam.y+(f.ptr.fy-.5)*CVH};f.ptr.x=to.x;f.ptr.y=to.y}
 if(to&&!(me.rs>0||me.out||me.esc||me.hid)){walk(me,to.x,to.y,dt);f.moved=performance.now()}
-if((f.last+=dt)>.06){f.last=0;uSend({t:"in",to})}}
+if((f.last+=dt)>.06){f.last=0;uSend({t:"in",to,x:me.x,y:me.y,i:f.ord[0]})}}
 function fMsg(d){if(!NET)return;const f=F&&F.net&&!F.over?F:null;
 if(!NET.slot){if(d.t=="hi"){NET.pals[d.from]=d.r;uLobby();return}const u=f&&f.u.find(u=>u.h===d.from);if(!u)return;
-if(d.t=="in")u.to=d.to;if(d.t=="act")fDo(u,d.n);if(d.t=="rev"&&u.role=="Medic"&&act(u)&&u.cd<=0&&revive(u,f.u[d.i]))uSend({t:"ft",to:u.h,a:"➕ Teammate revived!"});if(d.t=="ans"&&u.asked){u.asked=0;d.ok?u.ok++:u.bad++;u.cl.push({ok:d.ok})}return}
+if(d.t=="in"){u.to=d.to;if(!(u.rs>0||u.out||u.esc||u.hid)&&ownMove(u,d,u.sp))u.to=null}if(d.t=="act")fDo(u,d.n);if(d.t=="rev"&&u.role=="Medic"&&act(u)&&u.cd<=0&&revive(u,f.u[d.i]))uSend({t:"ft",to:u.h,a:"➕ Teammate revived!"});if(d.t=="ans"&&u.asked){u.asked=0;d.ok?u.ok++:u.bad++;u.cl.push({ok:d.ok})}return}
 if(d.t=="start"){modal("");facility0();const g=F;g.net=g.guest=1;g.last=0;g.ord=d.u.map((_,i)=>i).sort((a,b)=>(b==d.you)-(a==d.you));const base=g.u[0];g.u=g.ord.map(i=>({...base,...d.u[i],me:i==d.you,sp:FR[d.u[i].role].s,l:FR[d.u[i].role].l,cl:[]}));return}
 if(!f)return;
-if(d.t=="s"){const me=f.u[0],was={l:me.l,out:me.out};f.ord.forEach((i,j)=>{const u=f.u[j],v=Object.fromEntries(FK.map((k,n)=>[k,d.u[i][n]]));u.tx=v.x;u.ty=v.y;if(Math.hypot(u.x-v.x,u.y-v.y)<(j?60:150)){delete v.x;delete v.y}Object.assign(u,v)});
+if(d.t=="s"){const me=f.u[0],was={l:me.l,out:me.out};f.ord.forEach((i,j)=>{const u=f.u[j],v=Object.fromEntries(FK.map((k,n)=>[k,d.u[i][n]]));u.tx=v.x;u.ty=v.y;if(Date.now()-(u.heard||0)<400){u.tx=u.hx;u.ty=u.hy}if(Math.hypot(u.x-v.x,u.y-v.y)<(j?60:130)){delete v.x;delete v.y}Object.assign(u,v)});
 [f.M.x,f.M.y,f.M.st]=d.M;d.c.forEach((t,i)=>f.cl[i].t=t);[f.meter,f.key,f.kc,f.time]=d.g;if(me.l<was.l){sfx("caught");toast("You were caught by Mr.Ath!")}if(me.out&&!was.out)escFx(true);if(!me.out&&was.out)$("#ru").innerHTML=""}
 if(d.t=="ask")ask(f.sub,ok=>{uSend({t:"ans",ok});toast(ok?"✅ Clue solved. Take it to the R&D room.":"❌ Wrong, but carry the clue to the R&D room anyway.")},"Clue");
 if(d.t=="ft")toast(d.a);
@@ -700,11 +700,11 @@ for(const p of g.all)if(p.h!=null)uSend({t:"start",to:p.h,you:g.all.indexOf(p),a
 NET.iv=setInterval(()=>{if(Z!==g){uLeave();return}if(g.over)return;uSend({t:"s",c:g.clues,sh:g.shot&&{a:{x:g.shot.a.x,y:g.shot.a.y},b:{x:g.shot.b.x,y:g.shot.b.y},t:.15},a:g.all.map(p=>[p.x,p.y,p.an,p.dead,g.all.indexOf(p.t),p.cl,p.wp&&p.wp.t>0?p.wp:0])})},66)}
 function uMsg(d){if(!NET)return;const g=Z;
 if(!NET.slot){if(d.t=="hi"){NET.pals[d.from]=d.fc;uLobby();return}const p=g&&g.all.find(q=>q.h==d.from);if(!p||p.dead||g.over)return;
-if(d.t=="in"){p.to=d.to;if(Number.isFinite(d.an))p.an=d.an}if(d.t=="hit")uAttack(d.at,p);
+if(d.t=="in"){p.to=d.to;if(ownMove(p,d,110))p.to=null;if(Number.isFinite(d.an))p.an=d.an}if(d.t=="hit")uAttack(d.at,p);
 if(d.t=="ans"&&p.asked){if(d.ok){p.ok=(p.ok||0)+1;const j=p.cl.indexOf(0);if(j>=0&&p.t==p.asked)p.cl[j]=1}else p.bad=(p.bad||0)+1;p.asked=null}return}
 if(d.from!==0||(d.to!=null&&d.t!="s"&&d.to!==NET.slot))return;
 if(d.t=="start")uGuest(d);if(!Z)return;
-if(d.t=="s"){d.a.forEach((v,i)=>{const p=Z.all[i];[p.tx,p.ty,p.an,p.dead]=v;if(Math.hypot(p.tx-p.x,p.ty-p.y)>(p==Z.me&&!p.dead?150:60)){p.x=p.tx;p.y=p.ty}p.t=Z.all[v[4]]||null;p.cl=v[5];p.wp=v[6]||null});Z.clues=d.c;if(d.sh&&!Z.shot)Z.shot=d.sh}
+if(d.t=="s"){d.a.forEach((v,i)=>{const p=Z.all[i];[p.tx,p.ty,p.an,p.dead]=v;if(Math.hypot(p.tx-p.x,p.ty-p.y)>(p==Z.me&&!p.dead?130:60)){p.x=p.tx;p.y=p.ty}if(Date.now()-(p.heard||0)<400){p.tx=p.hx;p.ty=p.hy}p.t=Z.all[v[4]]||null;p.cl=v[5];p.wp=v[6]||null});Z.clues=d.c;if(d.sh&&!Z.shot)Z.shot=d.sh}
 if(d.t=="ask")ask(P.s3,ok=>uSend({t:"ans",ok}),"Decode the clue");
 if(d.t=="toast")uToast(...d.a);
 if(d.t=="end"){d.st.forEach((v,i)=>Object.assign(Z.all[i],v));uEnd(d.st.map((v,i)=>Z.all[i]).some(p=>!p.n&&!p.dead&&p.fac==Z.me.fac))}}
@@ -716,9 +716,9 @@ c.onpointerdown=e=>{if(!g.cam)return;const p=pt(e),n=Date.now();c.setPointerCapt
 c.onpointermove=e=>{g.aim=pt(e);if(g.ptr)g.ptr=g.aim};c.onpointerup=c.onpointercancel=()=>g.ptr=null;
 let last=0;const loop=ts=>{if(Z!==g||!c.isConnected||g.over)return;const dt=Math.min(.05,(ts-(g.lt||ts))/1000),m=g.me;g.lt=ts;
 if(g.aim&&g.cam&&!m.dead){const w=world(g.aim);m.an=Math.atan2(w.y-m.y,w.x-m.x)}
-if(ts-last>60){last=ts;uSend({t:"in",to:g.ptr&&g.cam?world(g.ptr):null,an:m.an})}
+if(ts-last>60){last=ts;uSend({t:"in",to:g.ptr&&g.cam?world(g.ptr):null,an:m.an,x:m.x,y:m.y,i:g.all.indexOf(m)})}
 if(!m.dead&&g.ptr&&g.cam){uStep(m,world(g.ptr),110,dt);g.moved=ts}
-for(const p of g.all)if(p.tx!=null){const own=p==m&&!m.dead;if(own&&ts-(g.moved||0)<300)continue;const k=Math.min(1,dt*(own?5:18));p.x+=(p.tx-p.x)*k;p.y+=(p.ty-p.y)*k}
+for(const p of g.all)if(p.tx!=null){if(p==m&&!m.dead)continue;const k=Math.min(1,dt*18);p.x+=(p.tx-p.x)*k;p.y+=(p.ty-p.y)*k}
 uAmbient(g,m,dt);if(g.shot&&(g.shot.t-=dt)<0)g.shot=null;uPaint(c);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
 
 const uR=(a,b)=>a+Math.random()*(b-a),uD=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),uFl=p=>p.x>660?2:1,
@@ -913,9 +913,9 @@ function chatChannel(c){CCH=c;chatDraw();$("#c_in").focus()}
 function chatDraw(){const room=CTAB=="room"&&CSOCK,n=Object.values(CUN).reduce((a,b)=>a+b,0)+CRN;
 $("#c_btn").innerHTML=`💬${n?`<span class="badge">${n}</span>`:""}`;$("#c_box").hidden=!COPEN;if(!COPEN)return;
 $("#c_head").innerHTML=`${CSOCK?`<button class="${room?"on":""}" onclick="chatTab('room')">Room${CRN?` (${CRN})`:""}</button>`:""}${isStudent()?`<button class="${room?"":"on"}" onclick="chatTab('dm')">Friends</button>`:""}<span style="flex:1"></span>${!room&&CWITH?`<button onclick="CWITH=null;chatDraw()">← ${ohtml(CWITH)}</button>`:""}<button aria-label="Close chat" onclick="COPEN=0;chatDraw()">✕</button>`;
-const msg=m=>`<p class="${m.sender==D.me?"mine":""} ${m.to||""}"><b>${m.to?`[${CHN[m.to]||"All"}] `:""}${ohtml(m.sender)}</b>${ohtml(m.body)}</p>`;
+const msg=m=>`<p class="${m.sender==D.me?"mine":""} ${m.to?"ch-"+m.to:""}"><b>${m.to?`[${CHN[m.to]||"All"}] `:""}${ohtml(m.sender)}</b>${ohtml(m.body)}</p>`;
 const L=$("#c_log");$("#c_form").hidden=!room&&!CWITH;$("#c_ch").hidden=!room;
-if(room)$("#c_ch").innerHTML=Object.entries(CHN).map(([k,v])=>`<button type="button" class="${k} ${CCH==k?"on":""}" aria-pressed="${CCH==k}" ${k=="team"&&!myTeam()?"disabled":""} onclick="chatChannel('${k}')">${v}</button>`).join("")+`<small>${CHELP[CCH]}</small>`;
+if(room)$("#c_ch").innerHTML=Object.entries(CHN).map(([k,v])=>`<button type="button" class="ch-${k} ${CCH==k?"on":""}" aria-pressed="${CCH==k}" ${k=="team"&&!myTeam()?"disabled":""} onclick="chatChannel('${k}')">${v}</button>`).join("")+`<small>${CHELP[CCH]}</small>`;
 L.innerHTML=room?CROOM.map(msg).join("")||"<small>Say hello to the room.</small>":CWITH?CLOG.map(msg).join("")||"<small>No messages yet.</small>":CFR.map(f=>`<button class="pal" onclick="chatWith('${ohtml(f.username)}')">${f.online?"🟢":"⚪"} ${ohtml(f.username)}${CUN[f.username]?`<span class="badge">${CUN[f.username]}</span>`:""}</button>`).join("")||"<small>Add friends in the Friends tab to message them.</small>";
 L.scrollTop=L.scrollHeight}
 async function chatLoad(){if(!isStudent())return;try{if(COPEN&&CTAB=="dm"&&CWITH){const w=CWITH,r=await api("dm/with/"+encodeURIComponent(w));if(w!=CWITH)return;CLOG=r.list}CFR=(await api("friends")).friends;CUN=(await api("dm/unread")).unread;chatDraw()}catch(e){note(e.message)}}
@@ -1011,6 +1011,16 @@ g.translate(-120,-172+(PSHOW.bob||0)*2);
 if(POLD&&PFADE<1){g.globalAlpha=1-PFADE;g.drawImage(POLD,0,0);g.globalAlpha=PFADE}g.drawImage(PSHOW,0,0);g.restore()}
 requestAnimationFrame(petTick);
 
+
+// ---------- everyone owns their movement ----------
+function ownMove(p,d,speed){if(!Number.isFinite(d.x)||!Number.isFinite(d.y))return false;const now=Date.now(),secs=Math.min(1,(now-(p.seen||now-100))/1000);
+const stairs=NET?.game=="ul"&&UT.some(t=>Math.hypot(d.x-t[0],d.y-t[1])<40);
+if(!stairs&&Math.hypot(d.x-p.x,d.y-p.y)>Math.min(120,(speed||110)*secs*1.5+40))return false;p.x=d.x;p.y=d.y;p.seen=now;return true}
+// other joiners hear each other through the server, without waiting for the host's game
+function peerMove(d){if(!NET?.slot||d?.t!="in"||d.from===0||!Number.isFinite(d.x)||!Number.isFinite(d.y))return;
+const p=NET.game=="ul"&&Z?.net?Z.all[d.i]:NET.game=="fac"&&F?.net&&F.ord?F.u[F.ord.indexOf(d.i)]:null;
+if(!p||p==Z?.me||p==F?.u?.[0])return;p.tx=p.hx=d.x;p.ty=p.hy=d.y;p.heard=Date.now()}
+let PSOCK=null;setInterval(()=>{const s=NET?.s||null;if(s!==PSOCK){PSOCK=s;s?.on("msg",peerMove)}},300);
 
 render();loading("Welcome to RankEd","Motivating students for better school life.",null,1700);
 
