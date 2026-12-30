@@ -431,10 +431,10 @@ io.on("connection", socket => {
       if (!name || limited("chat:" + name, 8, 10000)) return;
       const team = teamKey(d.team), pals = to === "party" ? (await friendsOf(name)).filter(r => r.ok).map(r => r.username) : [];
       if (to === "team" && team === null) return;
-      for (const s of await io.in(code).fetchSockets()) {
-        const gets = s.id === socket.id || to === "all" || (to === "team" ? s.data.team === team : pals.includes(s.data.name));
-        if (gets) s.emit("chat", { from: name, text, to });
-      }
+      const others = (await io.in(code).fetchSockets()).filter(s => s.id !== socket.id &&
+        (to === "all" || (to === "team" ? s.data.team === team : pals.includes(s.data.name))));
+      others.forEach(s => s.emit("chat", { from: name, text, to }));
+      socket.emit("chat", { from: name, text, to, alone: to !== "all" && !others.length });
     } catch (e) { console.error(e.message); }
   });
   socket.on("disconnect", () => {
