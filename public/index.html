@@ -112,7 +112,7 @@ nav button.playtab.on{background:linear-gradient(135deg,#ffe27a,#ff9f55);outline
 #c_log{flex:1;overflow:auto;padding:10px}#c_log p{margin:0 0 8px;background:#2a3170;border-radius:10px;padding:6px 10px;width:fit-content;max-width:85%;overflow-wrap:anywhere}#c_log p.mine{margin-left:auto;background:#5a3fc0}#c_log p b{display:block;font-size:.7rem;opacity:.75}
 #c_log .pal{display:flex;width:100%;justify-content:space-between;background:#2a3170;color:#fff;border:0;border-radius:10px;padding:10px;margin-bottom:6px;font:inherit;cursor:pointer}#c_form{display:flex;gap:6px;padding:8px}#c_in{flex:1;min-width:0}
 .petshop{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.petcard{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;text-align:center;background:var(--card2);border-radius:14px;padding:12px}
-#rkpet{position:fixed;bottom:env(safe-area-inset-bottom,0px);z-index:8;width:112px;height:84px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#rkpet[hidden]{display:none}#rkpet svg{display:block;overflow:visible;filter:drop-shadow(0 2px 2px #0008)}#rkpet.left .face{transform:scaleX(-1)}
+#rkpet{left:0;will-change:transform;position:fixed;bottom:env(safe-area-inset-bottom,0px);z-index:8;width:112px;height:84px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#rkpet[hidden]{display:none}#rkpet svg{display:block;overflow:visible;filter:drop-shadow(0 2px 2px #0008)}
 .ec{display:none}#rkpet[data-s=sleep] .ec,#rkpet[data-s=love] .ec{display:inline}#rkpet[data-s=sleep] .eo,#rkpet[data-s=love] .eo{display:none}#rkpet[data-s=sleep] svg{transform-origin:bottom;animation:breathe 2.4s infinite}@keyframes breathe{0%,100%{transform:scaleY(.8)}50%{transform:scaleY(.86)}}
 #rkpet[data-s=walk] svg{animation:waddle .35s infinite}@keyframes waddle{50%{transform:translateY(-1.5px)}}
 .leg,.tail,.tongue{transform-box:fill-box}.leg{transform-origin:50% 0}.tail{transform-origin:100% 80%}
@@ -921,7 +921,12 @@ const PET_PRICE=1,PETS={dog:["K9","Double XP from M-ConQuer","conq",2],snake:["L
 function petXp(d,game){const p=PETS[U()?.pet];return p&&d>0&&(!p[2]||p[2]==game)?Math.round(d*p[3]):d}
 const eye=(x,y,r,iris,slit)=>`<g class="eo"><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*.9}" fill="${iris}" stroke="#1a120c" stroke-width=".8"/><ellipse cx="${x}" cy="${y}" rx="${slit?r*.25:r*.55}" ry="${slit?r*.8:r*.55}" fill="#0b0806"/><circle cx="${x+r*.35}" cy="${y-r*.35}" r="${r*.25}" fill="#fff"/></g><path class="ec" d="M${x-r} ${y}q${r} ${r} ${r*2} 0" fill="none" stroke="#2a1d14" stroke-width="1.4" stroke-linecap="round"/>`;
 const rad=(id,a,b)=>`<radialGradient id="${id}" cx=".45" cy=".3" r=".75"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
-const limb=(x,c,paw,far)=>`<g class="leg ${far?"b":""}"><path d="M${x} 55Q${x-4} 66 ${x+1} 73L${x} 83h8l-1-10Q${x+13} 64 ${x+10} 55z" fill="${c}"/><ellipse cx="${x+6}" cy="83.5" rx="6.5" ry="3.5" fill="${paw}"/></g>`;
+let POSE={w:0,p:0,b:0};
+// two-bone leg: the paw is planted for 65% of each step, then lifts and swings forward
+function limb(x,c,paw,far){const hind=x<50,hx=x+5,hy=58,p=(POSE.p+(hind?(far?.5:0):(far?.75:.25)))%1;let fx=hx,fy=83;
+if(POSE.w){const sw=(p-.65)/.35;fx=hx+(p<.65?7-14*p/.65:-7+14*(.5-.5*Math.cos(Math.PI*sw)));fy=83-(p<.65?0:6*Math.sin(Math.PI*sw));fy-=POSE.b}
+const dx=fx-hx,dy=fy-hy,L=14,d=Math.min(Math.hypot(dx,dy),L*2-.1),h=Math.sqrt(L*L-d*d/4),dir=hind?1:-1,kx=hx+dx/2-dir*h*dy/d*.8,ky=hy+dy/2+dir*h*dx/d*.8;
+return`<path d="M${hx-7} ${hy-4}Q${kx-6} ${ky-2} ${kx-4} ${ky}Q${fx-4} ${fy-5} ${fx-3} ${fy}H${fx+4}Q${fx+2} ${fy-6} ${kx+4} ${ky}Q${kx+7} ${ky-6} ${hx+7} ${hy-4}Z" fill="${c}"/><ellipse cx="${fx+1.5}" cy="${fy+.5}" rx="6" ry="3.3" fill="${paw}"/>`}
 const ART={
 dog:id=>`<defs>${rad(id,"#e0a862","#96602c")}</defs><path class="tail" d="M29 49C13 50 7 62 6 75C16 72 25 64 34 57z" fill="#3b2a1e"/>${limb(34,"#80532a","#6b4524",1)}${limb(68,"#80532a","#6b4524",1)}<path d="M26 53Q27 40 47 40Q65 39 74 28L88 31Q92 49 82 61Q66 70 48 65Q28 68 26 53z" fill="url(#${id})"/><path d="M29 47Q40 38 57 40Q70 37 76 30Q78 43 66 52Q48 60 29 47z" fill="#2b211b" opacity=".9"/>${limb(27,"#bd8443","#a8763c")}${limb(73,"#bd8443","#a8763c")}<path d="M76 20L75 2Q84 7 87 18M86 17L97 3Q101 14 95 24" fill="#33251c"/><path d="M78 16L78 8L83 17M90 17L95 9L94 20" fill="#b98468"/><path d="M73 27Q75 13 89 15Q97 17 100 26L113 30Q119 34 114 40Q105 44 96 43Q86 49 77 41Q72 35 73 27z" fill="url(#${id})"/><path d="M96 27L113 30Q119 34 114 39Q104 42 95 38z" fill="#2b211b"/><ellipse cx="115" cy="32" rx="3.8" ry="3" fill="#0d0a09"/><path d="M112 40Q103 42 96 39" stroke="#120c08" fill="none"/>${eye(91,26,3,"#6b3d14")}<path d="M82 45l-4 8m9-10l-2 9M45 60l-4 5m14-4l-3 5" stroke="#f0cd92" stroke-width="1" opacity=".7"/>`,
 snake:id=>`<defs>${rad(id,"#ffffff","#d6cfc0")}<pattern id="${id}p" width="5" height="4" patternUnits="userSpaceOnUse"><path d="M0 2L2.5 0L5 2L2.5 4z" fill="none" stroke="#c9bfa8" stroke-width=".35"/></pattern></defs>${[["M10 78Q12 66 50 67Q92 66 96 77Q92 88 52 87Q14 89 10 78z"],["M22 65Q26 53 52 55Q82 53 84 65Q78 75 52 74Q28 76 22 65z"],["M58 66Q84 60 78 42Q76 30 90 27L95 40Q89 41 91 49Q95 68 70 73z"],["M82 30Q85 19 98 22Q113 25 115 32Q112 40 98 40Q84 41 82 30z"]].map(([d])=>`<path d="${d}" fill="url(#${id})" stroke="#b9b09c" stroke-width=".8"/><path d="${d}" fill="url(#${id}p)"/>`).join("")}<path d="M16 82Q50 90 90 80M28 70Q52 77 80 68" stroke="#efe6cf" stroke-width="3" fill="none"/><path class="tongue" d="M115 33h5l3-3m-3 3l3 3" stroke="#d4506e" stroke-width="1.2" fill="none"/>${eye(102,29,3,"#27355f",1)}<circle cx="112" cy="30" r=".9" fill="#7a6f60"/><path d="M97 36Q107 38 114 33" stroke="#a99d88" fill="none" stroke-width=".8"/>`,
@@ -929,32 +934,67 @@ owl:id=>`<defs>${rad(id,"#a47b50","#4c331f")}</defs><g class="leg"><path d="M50 
 cat:id=>`<defs>${rad(id,"#bfc3c9","#696e77")}</defs><path class="tail" d="M29 53C8 55 5 37 15 18" stroke="#777c85" stroke-width="9" fill="none" stroke-linecap="round"/><path class="tail" d="M29 53C8 55 5 37 15 18" stroke="#3c4048" stroke-width="9" stroke-dasharray="4 8" fill="none"/>${limb(34,"#6b7079","#b9bcc2",1)}${limb(68,"#6b7079","#b9bcc2",1)}<path d="M24 56Q25 39 48 42Q66 43 77 34L91 40Q93 58 80 65Q64 70 48 66Q27 70 24 56z" fill="url(#${id})"/><path d="M36 43q6 9 1 17M48 43q6 10 0 20M60 44q6 9 1 18M71 40q6 8 3 16" stroke="#444850" stroke-width="3" fill="none" stroke-linecap="round"/>${limb(27,"#858a93","#d8dade")}${limb(72,"#858a93","#d8dade")}<path d="M77 27L77 6L91 19M94 18L108 7L107 29" fill="#777c85"/><path d="M80 22L80 12L88 20M97 20L105 13L104 24" fill="#d9a0a4"/><path d="M74 33Q75 17 92 17Q110 17 111 33Q114 42 103 46Q93 51 83 46Q72 43 74 33z" fill="url(#${id})"/><path d="M87 19l2 7 3-6 3 6 2-7M76 34l9 2M76 39l8 0M109 34l-8 2" stroke="#3f434b" stroke-width="1.8" fill="none"/><ellipse cx="96" cy="40" rx="8" ry="5.5" fill="#e4e5e8"/>${eye(88,30,3.6,"#9bbf45",1)}${eye(102,30,3.6,"#9bbf45",1)}<path d="M93 36h6l-3 3.5z" fill="#c9737e"/><path d="M96 39.5v2q-3 3-5 1m5-1q3 3 5 1" stroke="#4a3a3c" fill="none" stroke-width=".8"/><path d="M90 40L70 37M90 42L71 45M102 40l17-4M102 42l17 3" stroke="#f4f4f4" stroke-width=".6"/>`};
 let PID=0;
 // fur, feathers or scale sheen: fine strokes clipped to each body shape, then 3D lighting
-function coat(k){let n=7;const rnd=()=>(n=n*16807%2147483647)/2147483647,dark=[],light=[];
+function coat(k){if(k=="snake"){let d="";for(let y=0;y<90;y+=4)for(let x=(y%8?2.5:0);x<120;x+=5)d+=`M${x} ${y}l2.5 2-2.5 2-2.5-2z`;return`<path d="${d}" fill="none" stroke="#a89c80" stroke-width=".4" opacity=".75"/>`}let n=7;const rnd=()=>(n=n*16807%2147483647)/2147483647,dark=[],light=[];
 for(let i=0;i<(k=="snake"?260:1500);i++){const x=+(rnd()*120).toFixed(1),y=+(rnd()*90).toFixed(1),t=rnd()*1.2-.6;
 const d=k=="owl"?`M${x-1.6} ${y}q1.6 ${2.6+t} 3.2 0`:k=="snake"?`M${x} ${y}h.7`:`M${x} ${y}q${-1.8} ${.6+t} ${-3.6} ${2.2+t*2}`;(rnd()<.5?dark:light).push(d)}
 return`<path d="${dark.join("")}" stroke="#1b1008" stroke-width=".45" opacity="${k=="snake"?.18:.45}" fill="none"/><path d="${light.join("")}" stroke="#fff6e4" stroke-width="${k=="snake"?1.1:.35}" opacity=".5" fill="none" stroke-linecap="round"/>`}
 const COAT={};
-function petArt(k){const id="pg"+ ++PID,fur=k!="snake";let m=0;COAT[k]||=coat(k);
-const body=ART[k](id).replace(/<(path|ellipse|circle) [^<>]*?fill="(?!none|#fff|#0b0806)[^"]+"[^<>]*?\/>/g,el=>{if(/stroke="#1a120c"|class=|url\(#pg\d+p\)/.test(el))return el;const c=id+"c"+ ++m,shape=el.replace(/\/>$/,"")+(fur?` filter="url(#${id}f)"/>`:"/>");
-return`${shape}<clipPath id="${c}">${el}</clipPath><g clip-path="url(#${c})">${COAT[k]}</g>`});
-return`<svg viewBox="0 0 120 90" width="112" height="84" aria-hidden="true"><defs><filter id="${id}f" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+function petArt(k,draw){const id="pg"+ ++PID,fur=k!="snake";let m=0;COAT[k]||=coat(k);
+const body=(draw||ART[k])(id).replace(/<(path|ellipse|circle) [^<>]*?fill="(?!none|#fff|#0b0806)[^"]+"[^<>]*?\/>/g,el=>{if(/stroke="#1a120c"|class=|url\(#pg\d+p\)/.test(el))return el;const c=id+"c"+ ++m,shape=el.replace(/\/>$/,"")+(fur?` filter="url(#${id}f)"/>`:"/>");
+return`${shape}<clipPath id="${c}">${el}</clipPath><g clip-path="url(#${c})"><use href="#${id}k"/></g>`});
+return`<svg viewBox="0 0 120 90" width="112" height="84" aria-hidden="true"><defs><g id="${id}k">${COAT[k]}</g><filter id="${id}f" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="${id}l" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="3" result="b"/><feSpecularLighting in="b" surfaceScale="5" specularConstant="${fur?.45:.8}" specularExponent="${fur?12:28}" lighting-color="#fff3df" result="s"><feDistantLight azimuth="240" elevation="42"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/><feOffset in="b" dx="-2" dy="-3" result="o"/><feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/><feFlood flood-color="#120a06" flood-opacity=".6"/><feComposite in2="edge" operator="in" result="sh"/><feMerge result="lit"><feMergeNode in="SourceGraphic"/><feMergeNode in="sh"/></feMerge><feComposite in="s2" in2="lit" operator="arithmetic" k2="1" k3="1"/></filter></defs><g filter="url(#${id}l)">${body}</g></svg>`}
 function petBuy(k){const u=U();if((u.pets||[]).includes(k))return;if(u.coins<PET_PRICE)return note("You need 1 coin. Win a round to earn some.");u.coins-=PET_PRICE;u.pets=[...(u.pets||[]),k];u.pet=k;sfx("coin");save();render()}
 function petUse(k){U().pet=k;sfx("pick");save();render()}
 const petShop=()=>`<div class="card"><h3>🐾 Pets</h3><p class="mut">One pet can be out at a time, and only its buff applies. Hold your pet to stroke it.</p><div class="petshop">${Object.entries(PETS).map(([k,[n,buff]])=>{const u=U(),own=(u.pets||[]).includes(k);return`<div class="petcard">${petArt(k)}<b>${n}</b><small>${buff}</small>${u.pet==k?`<button class="btn" onclick="petUse(null)">Send home</button>`:own?`<button class="btn p" onclick="petUse('${k}')">Bring out</button>`:`<button class="btn gold" onclick="petBuy('${k}')">Buy for ${PET_PRICE} 🪙</button>`}</div>`}).join("")}</div></div>`;
 const oldShop=VW.shop;VW.shop=()=>oldShop.call(VW)+petShop();
+// sleeping poses are drawn separately, curled up on the floor
+const shut=(x,y)=>`<path class="x" d="M${x-4} ${y}q4 3.5 8 0" fill="none" stroke="#24170f" stroke-width="1.6" stroke-linecap="round"/>`;
+const NAP={
+dog:id=>`<defs>${rad(id,"#e0a862","#96602c")}</defs><ellipse cx="52" cy="70" rx="38" ry="17" fill="url(#${id})"/><path d="M20 66Q34 47 62 55Q78 61 70 68Q45 74 20 66z" fill="#2b211b"/><ellipse cx="32" cy="74" rx="18" ry="12" fill="url(#${id})"/><ellipse cx="92" cy="83" rx="15" ry="4" fill="#bd8443"/><path d="M72 68Q76 56 90 62L111 74Q116 82 106 83H84Q70 82 72 68z" fill="url(#${id})"/><path d="M93 68L111 75Q115 82 105 83H92z" fill="#2b211b"/><path d="M78 62Q66 62 68 78Q78 76 85 65z" fill="#33251c"/><ellipse cx="112" cy="77" rx="3.5" ry="3" fill="#0d0a09"/>${shut(91,71)}<path d="M16 72Q12 88 44 86Q62 86 66 81Q40 80 30 70z" fill="#3b2a1e"/>`,
+cat:id=>`<defs>${rad(id,"#bfc3c9","#696e77")}</defs><ellipse cx="55" cy="66" rx="36" ry="21" fill="url(#${id})"/><path d="M34 49q8 8 4 18M48 45q8 9 3 20M63 46q6 8 2 18" stroke="#444850" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M69 68L68 53L81 62M90 62L102 54L101 71" fill="#777c85"/><ellipse cx="85" cy="72" rx="18" ry="14" fill="url(#${id})"/><path d="M80 60l2 5 3-4 3 4 2-5" stroke="#3f434b" stroke-width="1.6" fill="none"/><ellipse cx="89" cy="78" rx="8" ry="5" fill="#e4e5e8"/>${shut(79,71)}${shut(94,71)}<path d="M86 75h6l-3 3z" fill="#c9737e"/><path d="M19 68Q16 88 52 85Q76 87 98 83Q101 77 92 79Q60 80 38 74Q28 70 31 62z" fill="#777c85"/>`,
+owl:id=>`<defs>${rad(id,"#a47b50","#4c331f")}</defs><ellipse cx="60" cy="60" rx="31" ry="26" fill="url(#${id})"/><ellipse cx="60" cy="68" rx="18" ry="16" fill="#dcc49b"/><path d="M33 48Q22 72 48 84Q48 68 45 54zM87 48Q98 72 72 84Q72 68 75 54z" fill="#5a3d26"/><path d="M41 34L33 20Q48 24 55 30M79 34L87 20Q72 24 65 30" fill="#4a311d"/><ellipse cx="60" cy="43" rx="26" ry="18" fill="url(#${id})"/><circle cx="49" cy="43" r="11" fill="#c99a66"/><circle cx="71" cy="43" r="11" fill="#c99a66"/>${shut(49,44)}${shut(71,44)}<path d="M56 49Q60 46 64 49Q62 56 60 57Q58 56 56 49z" fill="#2c241d"/>`,
+snake:id=>`<defs>${rad(id,"#ffffff","#d6cfc0")}</defs><ellipse cx="58" cy="76" rx="44" ry="11" fill="url(#${id})"/><ellipse cx="58" cy="67" rx="34" ry="10" fill="url(#${id})"/><ellipse cx="56" cy="59" rx="24" ry="9" fill="url(#${id})"/><path d="M62 52Q84 47 94 58Q96 66 82 66Q66 66 60 60Q56 55 62 52z" fill="url(#${id})"/>${shut(80,57)}`};
+function slither(p){return id=>{const top=[],low=[];for(let x=6;x<=90;x+=3){const t=(x-6)/84,y=78+Math.sin(x/10+p*Math.PI*2)*6*(1-t*t*.7)-(t>.75?(t-.75)*(t-.75)*330:0),r=1.5+Math.min(1,t*1.8)*6;top.push(x+" "+(y-r).toFixed(1));low.unshift(x+" "+(y+r).toFixed(1))}
+return`<defs>${rad(id,"#ffffff","#d6cfc0")}</defs><path d="M${top.concat(low).join("L")}Z" fill="url(#${id})"/><path d="M80 55Q84 45 97 48Q113 51 115 59Q110 67 96 67Q81 68 80 55z" fill="url(#${id})"/>${p%.5<.15?'<path d="M115 59h5l3-3m-3 3l3 3" stroke="#d4506e" stroke-width="1.2" fill="none"/>':""}${eye(101,56,3,"#27355f",1)}`}}
+// draw each pose once into a small picture, then play the pictures smoothly on a canvas
+const FRAMES={},COUNT={walk:24,idle:12,love:8,sleep:1,blink:1};
+function frame(k,st,i){const key=k+st+i;if(FRAMES[key])return FRAMES[key].ready?FRAMES[key]:null;
+const p=i/COUNT[st],walk=st=="walk",shutEyes=st=="blink"||st=="love";POSE={w:walk?1:0,p,b:walk?Math.abs(Math.sin(p*Math.PI*4))*1.2:0};
+let svg=petArt(k,st=="sleep"?NAP[k]:walk&&k=="snake"?slither(p):null);const bob=POSE.b;POSE={w:0,p:0,b:0};
+const a=Math.sin(p*Math.PI*2)*(st=="love"?14:walk?6:8),pivot=k=="dog"?"31 53":"29 53";
+svg=svg.replace(/class="tail"/g,`transform="rotate(${a} ${pivot})"`).replace(/<path class="tongue"[^>]*\/>/g,"").replace(shutEyes?/<g class="eo">.*?<\/g>/g:/<path class="ec"[^>]*\/>/g,"");
+if(k=="owl"){let n=0;svg=svg.replace(/class="leg( b)?"/g,()=>{const q=(p+(n++?.5:0))%1;return walk?`transform="translate(${q<.6?5-10*q/.6:-5+10*(q-.6)/.4} ${q<.6?0:-5*Math.sin((q-.6)/.4*Math.PI)})"`:""})}
+const c=document.createElement("canvas"),img=new Image();c.width=240;c.height=180;c.bob=bob;FRAMES[key]=c;
+img.onload=()=>{c.getContext("2d").drawImage(img,0,0,240,180);c.ready=1};
+img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace('width="112" height="84"','width="240" height="180"'));return null}
 const pet=document.createElement("div");pet.id="rkpet";pet.hidden=true;document.body.appendChild(pet);
-let PK=null,PX=40,PTO=40,PST="idle",PUNTIL=0,PHELD=0;
+let PK=null,PX=40,PTO=40,PST="idle",PUNTIL=0,PHELD=0,PV=0,PPH=0,PDIR=1,PLAST=0,PCV,PSHOW,POLD,PFADE=0;
 function petState(st,ms){PST=st;PUNTIL=Date.now()+ms;pet.dataset.s=st}
-pet.onpointerdown=e=>{e.preventDefault();pet.setPointerCapture?.(e.pointerId);PHELD=1;petState("love",0)};
+pet.onpointerdown=e=>{e.preventDefault();pet.setPointerCapture?.(e.pointerId);PHELD=1;PV=0;petState("love",0)};
 pet.onpointerup=pet.onpointercancel=()=>{if(!PHELD)return;PHELD=0;petState("idle",1500)};
 pet.oncontextmenu=e=>e.preventDefault();
-setInterval(()=>{const k=D.me&&!$(".gm")?U()?.pet:null;pet.hidden=!PETS[k];if(pet.hidden){PHELD=0;return}
-if(k!=PK){PK=k;pet.innerHTML=`<div class="face">${petArt(k)}</div><span class="zz">z z Z</span><span class="hearts">❤️ ❤️</span>`;pet.setAttribute("aria-label",PETS[k][0]+", your pet");petState("idle",1000)}
+function petTick(t){requestAnimationFrame(petTick);const dt=Math.min(.05,(t-PLAST)/1000)||0;PLAST=t;
+const k=D.me&&!$(".gm")?U()?.pet:null;pet.hidden=!PETS[k];if(pet.hidden){PHELD=0;return}
+if(k!=PK){PK=k;pet.innerHTML=`<canvas width="240" height="180" style="width:112px;height:84px"></canvas><span class="zz">z z Z</span><span class="hearts">❤️ ❤️</span>`;PCV=pet.firstChild;PSHOW=POLD=null;pet.setAttribute("aria-label",PETS[k][0]+", your pet");petState("idle",1000)}
 const max=Math.max(8,innerWidth-195);PX=Math.min(PX,max);
-if(!PHELD){if(PST=="walk"){const d=PTO-PX;PX+=Math.sign(d)*Math.min(Math.abs(d),4);if(Math.abs(d)<4)petState("idle",1500+Math.random()*3000)}
-else if(Date.now()>PUNTIL){if(PST!="sleep"&&Math.random()<.2)petState("sleep",8000+Math.random()*10000);else{PTO=8+Math.random()*(max-8);pet.classList.toggle("left",PTO<PX);petState("walk",0)}}}
-pet.style.left=PX+"px"},100);
+if(!PHELD){if(PST=="walk"){const d=PTO-PX;
+// ease into and out of each stroll; the legs advance with the distance covered
+PV+=(Math.min(30,Math.abs(d)*1.6+5)-PV)*Math.min(1,dt*4);const step=Math.min(Math.abs(d),PV*dt);PX+=Math.sign(d)*step;PPH=(PPH+step/(k=="owl"?16:22))%1;if(Math.abs(d)<.5){PV=0;petState("idle",2000+Math.random()*3000)}}
+else if(Date.now()>PUNTIL){if(PST!="sleep"&&Math.random()<.2)petState("sleep",9000+Math.random()*10000);else{PTO=8+Math.random()*(max-8);PDIR=PTO<PX?-1:1;petState("walk",0)}}}
+let st=PST,i=st=="walk"?Math.floor(PPH*24):st=="love"?Math.floor(t/60)%8:st=="idle"?Math.floor(t/220)%12:0;
+if(st=="idle"&&t%4200<130){st="blink";i=0}
+for(let n=0;n<COUNT[PST];n++)if(!frame(k,PST,n))break;
+const f=frame(k,st,i);if(f&&f!==PSHOW){if(PSHOW&&PSHOW.kind!=PST){POLD=PSHOW;PFADE=0}f.kind=PST;PSHOW=f}
+pet.style.transform=`translate3d(${PX}px,0,0)`;if(!PSHOW)return;
+const g=PCV.getContext("2d");PFADE=Math.min(1,PFADE+dt*(PST=="sleep"?1.5:6));
+g.clearRect(0,0,240,180);g.save();g.translate(120,172);g.scale(PDIR,1);
+if(PST=="sleep")g.scale(1+Math.sin(t/650)*.008,1+Math.sin(t/650)*.028);
+if(PST=="walk"&&k=="owl")g.rotate(Math.sin(PPH*Math.PI*2)*.07);
+g.translate(-120,-172+(PSHOW.bob||0)*2);
+if(POLD&&PFADE<1){g.globalAlpha=1-PFADE;g.drawImage(POLD,0,0);g.globalAlpha=PFADE}g.drawImage(PSHOW,0,0);g.restore()}
+requestAnimationFrame(petTick);
+
 
 render();loading("Welcome to RankEd","Motivating students for better school life.",null,1700);
 
