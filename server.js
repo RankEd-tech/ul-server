@@ -417,12 +417,24 @@ io.on("connection", socket => {
     if (code && d && typeof d === "object") socket.to(code).emit("msg", { ...d, from: rooms.get(code).get(socket.id) });
   });
   // live chat in an online room: the name comes from the login, never from the message
+  const whoIs = async token => (await db.query("SELECT username FROM sessions WHERE token=$1 AND expires>now()", [sha(String(token || ""))])).rows[0]?.username;
+  const teamKey = v => typeof v === "string" && v.length <= 12 ? v : null;
+  socket.on("chatme", async d => {
+    socket.data.team = teamKey(d?.team);
+    try { socket.data.name = await whoIs(d?.token); } catch (e) { console.error(e.message); }
+  });
   socket.on("chat", async d => {
     try {
-      const text = String(d?.text || "").trim().slice(0, 200);
+      const text = String(d?.text || "").trim().slice(0, 200), to = ["team", "party"].includes(d?.to) ? d.to : "all";
       if (!code || !text) return;
-      const s = (await db.query("SELECT username FROM sessions WHERE token=$1 AND expires>now()", [sha(String(d.token || ""))])).rows[0];
-      if (s && !limited("chat:" + s.username, 8, 10000)) io.to(code).emit("chat", { from: s.username, text });
+      const name = await whoIs(d.token);
+      if (!name || limited("chat:" + name, 8, 10000)) return;
+      const team = teamKey(d.team), pals = to === "party" ? (await friendsOf(name)).filter(r => r.ok).map(r => r.username) : [];
+      if (to === "team" && team === null) return;
+      for (const s of await io.in(code).fetchSockets()) {
+        const gets = s.id === socket.id || to === "all" || (to === "team" ? s.data.team === team : pals.includes(s.data.name));
+        if (gets) s.emit("chat", { from: name, text, to });
+      }
     } catch (e) { console.error(e.message); }
   });
   socket.on("disconnect", () => {
